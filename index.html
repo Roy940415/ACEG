@@ -1,0 +1,3093 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>臨床護理計算機 | Clinical Nursing Calculator</title>
+  <!-- 載入 Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- 載入 FontAwesome 6 圖示庫 -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <!-- 載入 Google Fonts (Inter + Noto Sans TC) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'Noto Sans TC', 'sans-serif'],
+          },
+          colors: {
+            medblue: {
+              50: '#f0f9ff',
+              100: '#e0f2fe',
+              200: '#bae6fd',
+              500: '#0ea5e9',
+              600: '#0284c7',
+              700: '#0369a1',
+              800: '#075985',
+              900: '#0c4a6e',
+            },
+            medteal: {
+              50: '#f0fdfa',
+              100: '#ccfbf1',
+              200: '#99f6e4',
+              500: '#14b8a6',
+              600: '#0d9488',
+              700: '#0f766e',
+              800: '#115e59',
+              900: '#134e4a',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    .fade-in {
+      animation: fadeIn 0.22s ease-out forwards;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes dropPulse {
+      0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(45, 212, 191, 0.7); }
+      50% { transform: scale(1.03); box-shadow: 0 0 0 10px rgba(45, 212, 191, 0); }
+      100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(45, 212, 191, 0); }
+    }
+    .drop-beat-active {
+      animation: dropPulse 0.35s ease-out;
+    }
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] {
+      -moz-appearance: textfield;
+    }
+    .body-part-shape {
+      cursor: pointer;
+      transition: fill 0.18s ease, stroke 0.18s ease, stroke-width 0.18s ease, filter 0.18s ease;
+    }
+    .body-part-shape:hover {
+      filter: brightness(0.95);
+      stroke: #ea580c;
+      stroke-width: 2.5px;
+    }
+    .body-part-label {
+      pointer-events: none;
+      user-select: none;
+      font-family: 'Inter', 'Noto Sans TC', sans-serif;
+    }
+    .pb-safe {
+      padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+    }
+    * {
+      -webkit-tap-highlight-color: transparent;
+    }
+  </style>
+</head>
+<body class="bg-slate-200/80 text-slate-800 min-h-screen flex justify-center antialiased selection:bg-medblue-200 selection:text-medblue-900">
+
+  <div id="app-shell" class="w-full max-w-[480px] min-h-screen bg-slate-50 shadow-2xl border-x border-slate-200/90 flex flex-col relative overflow-x-hidden">
+
+  <!-- ========================================== -->
+  <!-- 刪除確認視窗 Modal -->
+  <!-- ========================================== -->
+  <div id="delete-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/65 backdrop-blur-xs p-4">
+    <div class="w-full max-w-[360px] bg-white rounded-2xl shadow-2xl border border-slate-200 p-4 space-y-3.5 fade-in">
+      <div class="flex items-start gap-2.5">
+        <div class="w-10 h-10 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center flex-shrink-0 text-base">
+          <i class="fa-solid fa-triangle-exclamation"></i>
+        </div>
+        <div>
+          <h3 id="delete-modal-title" class="text-sm font-black text-slate-800">確認刪除？</h3>
+          <p id="delete-modal-desc" class="text-xs text-slate-500 mt-1 leading-relaxed">刪除後將無法復原。</p>
+        </div>
+      </div>
+      <div class="grid grid-cols-2 gap-2 pt-1">
+        <button type="button" onclick="closeDeleteModal()" class="py-2.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-extrabold active:scale-95 transition">
+          取消
+        </button>
+        <button type="button" id="delete-modal-confirm-btn" class="py-2.5 rounded-xl bg-rose-600 text-white text-xs font-extrabold shadow-sm active:scale-95 transition">
+          確認刪除
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- 封面啟動頁（一開始先問姓名） -->
+  <!-- ========================================== -->
+  <div id="cover-screen" class="fixed inset-0 z-40 flex justify-center bg-slate-900/95 backdrop-blur-sm transition-all duration-300">
+    <div class="w-full max-w-[480px] h-full bg-gradient-to-b from-slate-900 via-medblue-900 to-medteal-900 text-white overflow-y-auto flex flex-col justify-between relative shadow-2xl">
+      <div class="pointer-events-none absolute inset-0 overflow-hidden">
+        <div class="absolute -top-20 -left-20 w-72 h-72 bg-medblue-500/25 rounded-full blur-3xl"></div>
+        <div class="absolute bottom-10 -right-20 w-72 h-72 bg-medteal-400/20 rounded-full blur-3xl"></div>
+      </div>
+
+      <div class="relative z-10 px-4 pt-5 flex items-center justify-between">
+        <div class="flex items-center space-x-2">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span class="text-[11px] font-bold tracking-wider uppercase text-medblue-200">Clinical App · v3.4</span>
+        </div>
+        <span class="text-[11px] bg-white/10 border border-white/15 px-2.5 py-1 rounded-full text-medteal-200 font-semibold">
+          7 天紀錄・備忘・待辦
+        </span>
+      </div>
+
+      <div class="relative z-10 px-5 py-5 my-auto space-y-4">
+        <div class="text-center space-y-2.5">
+          <div class="inline-flex items-center justify-center w-14 h-14 rounded-3xl bg-gradient-to-tr from-medblue-500 to-medteal-400 p-0.5 shadow-xl shadow-medblue-950/60">
+            <div class="w-full h-full bg-slate-900/40 backdrop-blur-md rounded-[20px] flex items-center justify-center">
+              <svg class="w-8 h-8 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12z" />
+                <path stroke-linecap="round" stroke-linejoin="round" d="M7.5 11.25h2.25l1.5-2.25 1.5 4.5 1.5-2.25h2.25" />
+              </svg>
+            </div>
+          </div>
+
+          <h1 class="text-2xl font-black tracking-tight text-white">
+            臨床護理計算機
+          </h1>
+          <p class="text-xs text-medblue-100/90 leading-relaxed px-1">
+            請先輸入病人姓名；可建立病人備忘錄、一鍵帶入計算結果與待辦事項，注記皆以醫囑為主，並保留近 7 天紀錄。
+          </p>
+        </div>
+
+        <!-- 一開始先問姓名輸入框 -->
+        <div class="bg-white/10 backdrop-blur-md border border-white/20 p-3.5 rounded-2xl space-y-2">
+          <label for="cover-patient-name" class="block text-xs font-extrabold text-medteal-200">
+            <i class="fa-solid fa-user-check mr-1"></i>請輸入姓名（必填／可隨時修改）
+          </label>
+          <input type="text" id="cover-patient-name" placeholder="例如：王小明、3床 陳大明"
+            oninput="syncPatientName(this.value, 'cover')"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/50 border border-white/25 text-white placeholder-medblue-200/50 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-medteal-400">
+          <div class="flex items-center justify-between text-[11px] text-medblue-100/80 pt-0.5">
+            <span>逾 7 天之歷史紀錄會自動清除</span>
+            <button type="button" onclick="enterApp('history')" class="underline font-bold text-medteal-200 hover:text-white">
+              直接查 7 天紀錄 →
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <button onclick="enterApp('meds')" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-medteal-500 to-emerald-500 active:scale-[0.98] text-slate-950 font-black text-sm shadow-lg shadow-medteal-950/50 transition flex items-center justify-center gap-2">
+            <span>確認姓名並進入計算機</span>
+            <i class="fa-solid fa-arrow-right"></i>
+          </button>
+        </div>
+
+        <!-- 四大核心功能手機雙欄快捷卡片 -->
+        <div class="grid grid-cols-2 gap-2 pt-0.5">
+          <button onclick="enterApp('meds')" class="text-left bg-white/10 active:bg-white/20 backdrop-blur-md border border-white/15 p-3 rounded-2xl transition-all active:scale-[0.97] flex flex-col justify-between space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span class="w-8 h-8 rounded-xl bg-medblue-500/30 border border-medblue-300/30 flex items-center justify-center text-base">💉</span>
+              <i class="fa-solid fa-chevron-right text-[10px] text-medblue-200"></i>
+            </div>
+            <div>
+              <h3 class="font-extrabold text-white text-xs">給藥與點滴</h3>
+              <p class="text-[10px] text-medblue-100/75 mt-0.5 line-clamp-1">1 秒幾滴直覺對錶、抽藥單位換算</p>
+            </div>
+          </button>
+
+          <button onclick="enterApp('burn')" class="text-left bg-white/10 active:bg-white/20 backdrop-blur-md border border-white/15 p-3 rounded-2xl transition-all active:scale-[0.97] flex flex-col justify-between space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span class="w-8 h-8 rounded-xl bg-amber-500/30 border border-amber-300/30 flex items-center justify-center text-base">🔥</span>
+              <i class="fa-solid fa-chevron-right text-[10px] text-amber-200"></i>
+            </div>
+            <div>
+              <h3 class="font-extrabold text-white text-xs">燒燙傷面積</h3>
+              <p class="text-[10px] text-medblue-100/75 mt-0.5 line-clamp-1">正反解剖圖點選、三個 8hr 復甦</p>
+            </div>
+          </button>
+
+          <button onclick="enterApp('io')" class="text-left bg-white/10 active:bg-white/20 backdrop-blur-md border border-white/15 p-3 rounded-2xl transition-all active:scale-[0.97] flex flex-col justify-between space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span class="w-8 h-8 rounded-xl bg-sky-500/30 border border-sky-300/30 flex items-center justify-center text-base">💧</span>
+              <i class="fa-solid fa-chevron-right text-[10px] text-sky-200"></i>
+            </div>
+            <div>
+              <h3 class="font-extrabold text-white text-xs">I/O 與尿量</h3>
+              <p class="text-[10px] text-medblue-100/75 mt-0.5 line-clamp-1">快捷累加平衡、腎臟灌流評估</p>
+            </div>
+          </button>
+
+          <button onclick="enterApp('bmi')" class="text-left bg-white/10 active:bg-white/20 backdrop-blur-md border border-white/15 p-3 rounded-2xl transition-all active:scale-[0.97] flex flex-col justify-between space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span class="w-8 h-8 rounded-xl bg-emerald-500/30 border border-emerald-300/30 flex items-center justify-center text-base">⚖️</span>
+              <i class="fa-solid fa-chevron-right text-[10px] text-emerald-200"></i>
+            </div>
+            <div>
+              <h3 class="font-extrabold text-white text-xs">BMI 與熱量</h3>
+              <p class="text-[10px] text-medblue-100/75 mt-0.5 line-clamp-1">衛福部體位標準、熱量蛋白質</p>
+            </div>
+          </button>
+        </div>
+      </div>
+
+      <div class="relative z-10 px-4 pb-4 text-center border-t border-white/10 pt-2.5">
+        <p class="text-[10px] text-medblue-200/80 leading-relaxed">
+          ⚕️ 僅供臨床學習與輔助核對參考，注記與實際處置請以醫囑為主。
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- 手機精簡頂部 App Bar + 當前姓名快速列 -->
+  <header class="bg-gradient-to-r from-medblue-700 via-medblue-600 to-medteal-600 text-white shadow-sm sticky top-0 z-30">
+    <div class="px-4 py-2.5 flex items-center justify-between">
+      <div onclick="showCover()" class="flex items-center space-x-2.5 cursor-pointer active:opacity-80">
+        <div class="bg-white/15 p-1.5 rounded-xl border border-white/25">
+          <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M7.5 11.25h2.25l1.5-2.25 1.5 4.5 1.5-2.25h2.25" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base font-extrabold tracking-tight leading-none">臨床護理計算機</h1>
+          <p class="text-[10px] text-medblue-100 mt-0.5">Clinical Nursing Calculator</p>
+        </div>
+      </div>
+      <button onclick="showCover()" class="text-xs bg-white/15 active:bg-white/30 border border-white/25 px-3 py-1.5 rounded-full text-white font-bold transition flex items-center gap-1.5">
+        <i class="fa-solid fa-user-pen text-[10px]"></i>
+        <span>改姓名/封面</span>
+      </button>
+    </div>
+
+    <!-- 當前對象姓名列 -->
+    <div class="bg-slate-900/25 border-t border-white/15 px-4 py-1.5 flex items-center justify-between gap-2 text-xs">
+      <div class="flex items-center gap-1.5 flex-grow min-w-0">
+        <span class="text-medteal-200 font-bold flex-shrink-0"><i class="fa-solid fa-user mr-1"></i>姓名：</span>
+        <input type="text" id="header-patient-name" placeholder="輸入姓名以存檔/備忘..."
+          oninput="syncPatientName(this.value, 'header')"
+          class="bg-transparent text-white placeholder-white/60 font-extrabold text-xs w-full focus:outline-none focus:underline">
+      </div>
+      <span id="header-7d-count" class="text-[10px] bg-white/15 px-2 py-0.5 rounded-full text-medblue-100 font-bold flex-shrink-0">
+        7天內 0 筆
+      </span>
+    </div>
+  </header>
+
+  <!-- 全域提示訊息 Toast -->
+  <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 w-[90%] max-w-[420px] transform -translate-y-28 opacity-0 transition-all duration-300 pointer-events-none">
+    <div class="bg-slate-900/95 text-white px-4 py-2.5 rounded-2xl shadow-xl flex items-center justify-center space-x-2 text-xs border border-slate-700 backdrop-blur-md">
+      <span id="toast-icon">✅</span>
+      <span id="toast-msg" class="font-bold">已更新數值</span>
+    </div>
+  </div>
+
+  <!-- 主要內容區 -->
+  <main class="flex-grow w-full px-3.5 py-4 pb-24 space-y-4">
+
+    <!-- ========================================== -->
+    <!-- 模組 1：【給藥與點滴計算】 -->
+    <!-- ========================================== -->
+    <section id="panel-meds" class="module-panel fade-in space-y-4">
+      <div class="bg-white p-3.5 rounded-2xl shadow-sm border border-slate-200/90 space-y-2.5">
+        <div class="flex items-center justify-between gap-1">
+          <h2 class="text-base font-extrabold text-slate-800 flex items-center gap-1.5 truncate">
+            <span class="w-1.5 h-5 bg-medblue-600 rounded-full flex-shrink-0"></span>
+            給藥與點滴計算
+          </h2>
+          <div class="flex items-center gap-1 flex-shrink-0">
+            <button onclick="saveRecord('meds')" class="px-2.5 py-1.5 text-xs font-extrabold rounded-xl bg-medteal-600 text-white active:scale-95 transition shadow-sm">
+              💾 存紀錄
+            </button>
+            <button onclick="copyModuleSummary('meds')" class="px-2 py-1.5 text-xs font-bold rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 active:scale-95 transition">
+              📋
+            </button>
+            <button onclick="fillMedsExample()" class="px-2 py-1.5 text-xs font-bold rounded-xl bg-medblue-50 text-medblue-700 border border-medblue-200 active:scale-95 transition">
+              ✨
+            </button>
+            <button onclick="resetMeds()" class="px-2 py-1.5 text-xs font-bold rounded-xl bg-slate-100 text-slate-600 active:scale-95 transition">
+              🔄
+            </button>
+          </div>
+        </div>
+        <p class="text-[11px] text-slate-500">支援藥物單位自動防呆換算，以及床邊直覺看「1 秒幾滴（gtt/sec）」與 1 秒節拍提示</p>
+      </div>
+
+      <div class="grid grid-cols-2 gap-1.5 bg-slate-200/80 p-1 rounded-2xl">
+        <button onclick="switchSubMeds('drip')" id="subtab-drip" class="med-subtab py-2.5 px-2 rounded-xl text-xs font-extrabold bg-white text-medblue-700 shadow-sm transition">
+          💧 靜脈點滴（1秒幾滴）
+        </button>
+        <button onclick="switchSubMeds('dose')" id="subtab-dose" class="med-subtab py-2.5 px-2 rounded-xl text-xs font-semibold text-slate-600 transition">
+          💊 口服 / 針劑抽藥
+        </button>
+      </div>
+
+      <!-- 子面板 A：靜脈點滴滴速 -->
+      <div id="subpanel-drip" class="med-subpanel space-y-4">
+        <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200/90 space-y-4">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1.5">總輸液量 (mL)</label>
+            <div class="relative">
+              <input type="number" inputmode="decimal" id="drip-vol" placeholder="例如 500" step="any" oninput="calcDrip()" class="w-full px-3.5 py-3 rounded-xl border border-slate-300 font-extrabold text-lg text-slate-800 focus:ring-2 focus:ring-medblue-600 focus:border-medblue-600 focus:outline-none">
+              <span class="absolute right-3.5 top-3.5 text-xs font-bold text-slate-400">mL</span>
+            </div>
+            <div class="grid grid-cols-4 gap-1.5 mt-2">
+              <button type="button" onclick="setDripVol(100)" class="py-2 text-xs font-bold rounded-xl bg-slate-100 text-slate-700 active:bg-medblue-100 active:text-medblue-800 transition">100 mL</button>
+              <button type="button" onclick="setDripVol(250)" class="py-2 text-xs font-bold rounded-xl bg-slate-100 text-slate-700 active:bg-medblue-100 active:text-medblue-800 transition">250 mL</button>
+              <button type="button" onclick="setDripVol(500)" class="py-2 text-xs font-bold rounded-xl bg-slate-100 text-slate-700 active:bg-medblue-100 active:text-medblue-800 transition">500 mL</button>
+              <button type="button" onclick="setDripVol(1000)" class="py-2 text-xs font-bold rounded-xl bg-slate-100 text-slate-700 active:bg-medblue-100 active:text-medblue-800 transition">1000 mL</button>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1.5">預計輸注時間（小時 + 分鐘）</label>
+            <div class="grid grid-cols-2 gap-2.5">
+              <div class="relative">
+                <input type="number" inputmode="decimal" id="drip-hr" placeholder="0" min="0" step="any" oninput="calcDrip()" class="w-full px-3.5 py-3 rounded-xl border border-slate-300 font-extrabold text-lg text-slate-800 focus:ring-2 focus:ring-medblue-600 focus:outline-none">
+                <span class="absolute right-3 top-3.5 text-xs font-bold text-slate-400">hr</span>
+              </div>
+              <div class="relative">
+                <input type="number" inputmode="decimal" id="drip-min" placeholder="0" min="0" step="any" oninput="calcDrip()" class="w-full px-3.5 py-3 rounded-xl border border-slate-300 font-extrabold text-lg text-slate-800 focus:ring-2 focus:ring-medblue-600 focus:outline-none">
+                <span class="absolute right-3 top-3.5 text-xs font-bold text-slate-400">min</span>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1.5">點滴輸液套管係數 (Drop Factor)</label>
+            <div class="grid grid-cols-3 gap-2">
+              <label class="cursor-pointer">
+                <input type="radio" name="drip-factor" value="15" onchange="calcDrip()" class="peer sr-only">
+                <div class="p-3 rounded-xl border-2 border-slate-200 text-center peer-checked:bg-medblue-50 peer-checked:border-medblue-600 peer-checked:text-medblue-800 transition">
+                  <div class="font-extrabold text-sm">15 <span class="text-[10px] font-semibold">gtt/mL</span></div>
+                  <div class="text-[10px] text-slate-500 mt-0.5">一般套管</div>
+                </div>
+              </label>
+              <label class="cursor-pointer">
+                <input type="radio" name="drip-factor" value="20" checked onchange="calcDrip()" class="peer sr-only">
+                <div class="p-3 rounded-xl border-2 border-slate-200 text-center peer-checked:bg-medblue-50 peer-checked:border-medblue-600 peer-checked:text-medblue-800 transition">
+                  <div class="font-extrabold text-sm">20 <span class="text-[10px] font-semibold">gtt/mL</span></div>
+                  <div class="text-[10px] text-slate-500 mt-0.5">一般套管</div>
+                </div>
+              </label>
+              <label class="cursor-pointer">
+                <input type="radio" name="drip-factor" value="60" onchange="calcDrip()" class="peer sr-only">
+                <div class="p-3 rounded-xl border-2 border-slate-200 text-center peer-checked:bg-medteal-50 peer-checked:border-medteal-600 peer-checked:text-medteal-800 transition">
+                  <div class="font-extrabold text-sm">60 <span class="text-[10px] font-semibold">gtt/mL</span></div>
+                  <div class="text-[10px] text-slate-500 mt-0.5">精密套管</div>
+                </div>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-gradient-to-br from-medblue-800 via-medblue-900 to-slate-900 text-white p-5 rounded-2xl shadow-lg space-y-4">
+          <div id="drip-beat-box" class="bg-medteal-500/20 border-2 border-medteal-400/60 p-4 rounded-2xl shadow-inner transition-all">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-extrabold uppercase tracking-wider text-medteal-200 flex items-center gap-1.5">
+                ⚡ 每秒滴速（1 秒幾滴）
+              </span>
+              <button type="button" id="btn-drip-metronome" onclick="toggleDripMetronome()" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-medteal-400/25 hover:bg-medteal-400/40 border border-medteal-300/50 text-medteal-100 active:scale-95 transition">
+                ▶ 1秒節拍
+              </button>
+            </div>
+            <div class="mt-2 flex items-baseline gap-2">
+              <span class="text-base font-bold text-medteal-100">1 秒</span>
+              <span id="res-drip-drops-per-sec" class="text-5xl font-black text-medteal-300 tracking-tight">--</span>
+              <span class="text-lg font-extrabold text-white">滴</span>
+            </div>
+            <div id="res-drip-sec-hint" class="mt-3 pt-2.5 border-t border-medteal-400/25 flex items-center justify-between text-xs text-medteal-100">
+              <span>每秒平均滴速：</span>
+              <span class="font-extrabold text-white text-sm bg-medteal-600/50 px-2.5 py-0.5 rounded-lg">
+                <span id="res-drip-exact-sec" class="text-medteal-200">0.00</span> 滴/秒
+              </span>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div class="bg-white/10 p-3.5 rounded-xl border border-white/15">
+              <div class="text-[11px] text-medblue-200 font-medium">每分鐘滴數</div>
+              <div class="text-2xl font-extrabold mt-0.5 text-white">
+                <span id="res-drip-gtt">0</span> <span class="text-xs font-normal text-medblue-200">gtt/min</span>
+              </div>
+            </div>
+            <div class="bg-white/10 p-3.5 rounded-xl border border-white/15">
+              <div class="text-[11px] text-medblue-200 font-medium">幫浦速率</div>
+              <div class="text-2xl font-extrabold mt-0.5 text-white">
+                <span id="res-drip-mlhr">0</span> <span class="text-xs font-normal text-medblue-200">mL/hr</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="pt-3 border-t border-white/15 text-[11px] text-medblue-100 space-y-1">
+            <p class="font-bold text-white">📌 1 秒幾滴判讀說明：</p>
+            <p>• 每秒滴數 = (gtt/min) ÷ 60；若滴速較慢（小於 1 滴/秒），也會顯示每幾秒 1 滴方便對錶。</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- 子面板 B：口服 / 針劑抽藥劑量 -->
+      <div id="subpanel-dose" class="med-subpanel hidden space-y-4">
+        <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200/90 space-y-3.5">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">醫囑劑量 (Desired)</label>
+            <div class="flex">
+              <input type="number" inputmode="decimal" id="dose-desired" placeholder="例如 250" step="any" oninput="calcDose()" class="w-full px-3.5 py-3 rounded-l-xl border border-slate-300 font-extrabold text-lg text-slate-800 focus:ring-2 focus:ring-medblue-600 focus:outline-none">
+              <select id="dose-desired-unit" onchange="calcDose()" class="px-3.5 py-3 rounded-r-xl border border-l-0 border-slate-300 bg-slate-100 font-bold text-sm text-slate-700 focus:outline-none">
+                <option value="mg">mg</option>
+                <option value="g">g</option>
+                <option value="mcg">μg</option>
+                <option value="U">U</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">手邊藥物含量 (On Hand)</label>
+            <div class="flex">
+              <input type="number" inputmode="decimal" id="dose-onhand" placeholder="例如 1" step="any" oninput="calcDose()" class="w-full px-3.5 py-3 rounded-l-xl border border-slate-300 font-extrabold text-lg text-slate-800 focus:ring-2 focus:ring-medblue-600 focus:outline-none">
+              <select id="dose-onhand-unit" onchange="calcDose()" class="px-3.5 py-3 rounded-r-xl border border-l-0 border-slate-300 bg-slate-100 font-bold text-sm text-slate-700 focus:outline-none">
+                <option value="mg">mg</option>
+                <option value="g" selected>g</option>
+                <option value="mcg">μg</option>
+                <option value="U">U</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">單位劑型量</label>
+              <input type="number" inputmode="decimal" id="dose-qty" value="1" step="any" oninput="calcDose()" class="w-full px-3.5 py-3 rounded-xl border border-slate-300 font-extrabold text-lg text-slate-800 focus:ring-2 focus:ring-medblue-600 focus:outline-none">
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">劑型單位</label>
+              <select id="dose-form-unit" onchange="calcDose()" class="w-full px-3 py-3 rounded-xl border border-slate-300 bg-white font-bold text-sm text-slate-700 focus:ring-2 focus:ring-medblue-600 focus:outline-none">
+                <option value="mL">mL (針劑/水劑)</option>
+                <option value="顆">顆 (錠劑/膠囊)</option>
+              </select>
+            </div>
+          </div>
+
+          <p id="dose-unit-warning" class="hidden text-xs text-rose-700 font-bold bg-rose-50 p-3 rounded-xl border border-rose-300">
+            ⚠️ 單位類別不同（例如 Units 與 mg/g 無法直接換算），請確認兩者單位一致！
+          </p>
+        </div>
+
+        <div class="bg-gradient-to-br from-medteal-700 to-medteal-900 text-white p-5 rounded-2xl shadow-lg space-y-3">
+          <div>
+            <span class="text-xs font-bold uppercase tracking-wider text-medteal-200">計算結果 · 應給藥量</span>
+            <div class="mt-2 flex items-baseline gap-2">
+              <span id="res-dose-val" class="text-5xl font-black text-white">0</span>
+              <span id="res-dose-unit" class="text-xl font-bold text-medteal-200">mL</span>
+            </div>
+            <p id="res-dose-conversion" class="text-xs text-medteal-100 mt-3 bg-white/10 p-3 rounded-xl border border-white/10 leading-relaxed">
+              換算明細：等待輸入醫囑與手邊藥物含量...
+            </p>
+          </div>
+          <div class="pt-3 border-t border-white/15 text-[11px] text-medteal-100 space-y-1">
+            <p class="font-bold text-white">📌 給藥三讀五對原則：</p>
+            <p>給藥量 = (醫囑劑量 ÷ 手邊含量) × 單位劑型量</p>
+          </div>
+        </div>
+
+        <div class="bg-white p-3.5 rounded-2xl border border-slate-200/90 space-y-2">
+          <div class="text-xs font-extrabold text-medblue-900">📋 臨床藥物單位換算速查表</div>
+          <div class="grid grid-cols-2 gap-1.5 text-xs text-slate-700">
+            <div class="bg-slate-50 px-2.5 py-1.5 rounded-lg border border-slate-200 font-semibold">1 g = 1,000 mg</div>
+            <div class="bg-slate-50 px-2.5 py-1.5 rounded-lg border border-slate-200 font-semibold">1 mg = 1,000 μg</div>
+            <div class="bg-slate-50 px-2.5 py-1.5 rounded-lg border border-slate-200 font-semibold">1 mL = 1 cc</div>
+            <div class="bg-slate-50 px-2.5 py-1.5 rounded-lg border border-slate-200 font-semibold">1 tsp = 5 mL</div>
+            <div class="bg-slate-50 px-2.5 py-1.5 rounded-lg border border-slate-200 font-semibold">1 tbsp = 15 mL</div>
+            <div class="bg-slate-50 px-2.5 py-1.5 rounded-lg border border-slate-200 font-semibold">1 oz = 30 mL</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- 模組 2：【燒燙傷面積 & Parkland 復甦】 -->
+    <!-- ========================================== -->
+    <section id="panel-burn" class="module-panel hidden fade-in space-y-4">
+      <div class="bg-white p-3.5 rounded-2xl shadow-sm border border-slate-200/90 space-y-2">
+        <div class="flex items-center justify-between gap-1">
+          <h2 class="text-base font-extrabold text-slate-800 flex items-center gap-1.5 truncate">
+            <span class="w-1.5 h-5 bg-amber-500 rounded-full flex-shrink-0"></span>
+            燒燙傷 & Parkland
+          </h2>
+          <div class="flex items-center gap-1 flex-shrink-0">
+            <button onclick="saveRecord('burn')" class="px-2.5 py-1.5 text-xs font-extrabold rounded-xl bg-medteal-600 text-white active:scale-95 transition shadow-sm">
+              💾 存紀錄
+            </button>
+            <button onclick="copyModuleSummary('burn')" class="px-2 py-1.5 text-xs font-bold rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 active:scale-95 transition">
+              📋
+            </button>
+            <button onclick="fillBurnExample()" class="px-2 py-1.5 text-xs font-bold rounded-xl bg-medblue-50 text-medblue-700 border border-medblue-200 active:scale-95 transition">
+              ✨
+            </button>
+            <button onclick="resetBurn()" class="px-2 py-1.5 text-xs font-bold rounded-xl bg-slate-100 text-slate-600 active:scale-95 transition">
+              🔄
+            </button>
+          </div>
+        </div>
+        <p class="text-[11px] text-slate-500">正面 50% ＋ 背面 50% ＝ 100% TBSA，支援解剖圖點選與三個 8 小時輸液計算</p>
+      </div>
+
+      <div class="bg-amber-50 border-l-4 border-amber-500 p-3 rounded-r-2xl text-[11px] text-amber-950 flex items-start gap-2.5 shadow-sm">
+        <span class="text-base leading-none mt-0.5">⚠️</span>
+        <p class="text-amber-900 leading-relaxed">
+          <strong>一度曬傷不計入 TBSA</strong>；僅計算<strong>二度與三度</strong>燒傷面積。零星散在燒傷可用「手掌法」（病人單手含五指併攏 ≈ <strong>1% TBSA</strong>）微調。
+        </p>
+      </div>
+
+      <div class="grid grid-cols-3 gap-2">
+        <div class="bg-white p-3 rounded-2xl shadow-sm border-2 border-medblue-200 text-center">
+          <div class="text-[10px] font-bold text-medblue-700">正面 Anterior</div>
+          <div class="text-2xl font-black text-medblue-800 mt-0.5">
+            <span id="display-ant-pct">0</span><span class="text-xs font-bold text-medblue-500">%</span>
+          </div>
+          <div class="text-[10px] text-slate-400">滿額 50%</div>
+        </div>
+        <div class="bg-white p-3 rounded-2xl shadow-sm border-2 border-medteal-200 text-center">
+          <div class="text-[10px] font-bold text-medteal-700">背面 Posterior</div>
+          <div class="text-2xl font-black text-medteal-800 mt-0.5">
+            <span id="display-post-pct">0</span><span class="text-xs font-bold text-medteal-500">%</span>
+          </div>
+          <div class="text-[10px] text-slate-400">滿額 50%</div>
+        </div>
+        <div class="bg-gradient-to-br from-amber-500 to-orange-600 text-white p-3 rounded-2xl shadow-md text-center">
+          <div class="text-[10px] font-extrabold text-amber-100">總面積 %TBSA</div>
+          <div class="text-2xl font-black mt-0.5">
+            <span id="display-total-pct">0</span><span class="text-xs font-bold text-amber-100">%</span>
+          </div>
+          <div class="text-[10px] text-amber-100">含手掌微調</div>
+        </div>
+      </div>
+
+      <div class="bg-white p-3 rounded-2xl shadow-sm border border-slate-200/90 flex items-center justify-between gap-2">
+        <span class="text-xs font-extrabold text-slate-800">
+          <i class="fa-solid fa-person-rays text-amber-600 mr-1"></i>正反面九法則
+        </span>
+        <div class="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200">
+          <button type="button" onclick="switchBurnMode('svg')" id="btn-mode-svg"
+            class="px-3 py-1.5 rounded-lg text-xs font-extrabold bg-medblue-600 text-white shadow-sm transition flex items-center gap-1">
+            <i class="fa-solid fa-child-reaching"></i>
+            <span>人體圖</span>
+          </button>
+          <button type="button" onclick="switchBurnMode('list')" id="btn-mode-list"
+            class="px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 transition flex items-center gap-1">
+            <i class="fa-solid fa-list-check"></i>
+            <span>列表</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 模式 A：互動式正反面解剖 SVG 人體圖點選 -->
+      <div id="burn-svg-mode-container" class="space-y-3">
+        <div id="svg-hover-tooltip" class="hidden fixed z-50 pointer-events-none bg-slate-900/95 text-white px-3 py-1.5 rounded-lg text-xs font-bold shadow-lg border border-slate-700 backdrop-blur-sm">
+          部位名稱：0%
+        </div>
+
+        <div class="grid grid-cols-2 gap-1.5 bg-slate-200/80 p-1 rounded-2xl">
+          <button type="button" onclick="switchSvgSideMobile('anterior')" id="svg-mob-btn-anterior" class="py-2.5 px-2 rounded-xl text-xs font-extrabold bg-white text-medblue-700 shadow-sm transition">
+            🧍 正面解剖圖 (50%)
+          </button>
+          <button type="button" onclick="switchSvgSideMobile('posterior')" id="svg-mob-btn-posterior" class="py-2.5 px-2 rounded-xl text-xs font-bold text-slate-600 transition">
+            🔙 背面解剖圖 (50%)
+          </button>
+        </div>
+
+        <div class="space-y-4">
+          <div id="svg-card-anterior" class="bg-white p-4 rounded-2xl shadow-sm border-2 border-medblue-100 flex flex-col justify-between space-y-3">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+              <div>
+                <h3 class="font-extrabold text-medblue-800 text-sm flex items-center gap-1.5">
+                  <span class="px-2 py-0.5 rounded-md bg-medblue-600 text-white text-[11px]">正面</span>
+                  Anterior 解剖圖
+                </h3>
+                <p class="text-[10px] text-slate-500 mt-0.5">點擊部位直接選取（左側為病人右側 R）</p>
+              </div>
+              <span class="text-xs font-extrabold px-2.5 py-1 rounded-full bg-medblue-50 text-medblue-700 border border-medblue-200">
+                <span id="svg-badge-ant-pct">0</span>% / 50%
+              </span>
+            </div>
+
+            <div class="relative w-full max-w-[320px] mx-auto select-none">
+              <svg viewBox="0 0 360 560" class="w-full h-auto drop-shadow-sm" role="img" aria-label="成人正面九法則人體圖">
+                <text x="24" y="28" class="body-part-label text-xs font-black fill-medblue-700">R (病人右側)</text>
+                <text x="336" y="28" text-anchor="end" class="body-part-label text-xs font-black fill-medblue-700">L (病人左側)</text>
+                <line x1="180" y1="14" x2="180" y2="545" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="4 4" />
+
+                <g onclick="toggleBurnRegion('ant_head_neck')" onmousemove="showSvgTooltip(event, '頭部與頸部（前面）', 4.5)" onmouseleave="hideSvgTooltip()">
+                  <path id="svg-part-ant_head_neck" data-part="ant_head_neck"
+                    d="M 152 46 C 152 24, 208 24, 208 46 C 208 66, 200 78, 193 82 L 193 96 L 167 96 L 167 82 C 160 78, 152 66, 152 46 Z"
+                    fill="#f1f5f9" stroke="#64748b" stroke-width="1.6" class="body-part-shape" />
+                  <text id="svg-txt-ant_head_neck" x="180" y="54" text-anchor="middle" class="body-part-label text-[10px] font-bold fill-slate-700">頭頸前</text>
+                  <text id="svg-sub-ant_head_neck" x="180" y="67" text-anchor="middle" class="body-part-label text-[10px] font-extrabold fill-slate-600">4.5%</text>
+                </g>
+
+                <g onclick="toggleBurnRegion('ant_chest')" onmousemove="showSvgTooltip(event, '軀幹前側 - 上胸（胸部）', 9)" onmouseleave="hideSvgTooltip()">
+                  <path id="svg-part-ant_chest" data-part="ant_chest"
+                    d="M 122 102 L 167 96 L 193 96 L 238 102 L 232 178 L 128 178 Z"
+                    fill="#f1f5f9" stroke="#64748b" stroke-width="1.6" class="body-part-shape" />
+                  <text id="svg-txt-ant_chest" x="180" y="136" text-anchor="middle" class="body-part-label text-xs font-extrabold fill-slate-700">上胸 (胸部)</text>
+                  <text id="svg-sub-ant_chest" x="180" y="153" text-anchor="middle" class="body-part-label text-xs font-black fill-slate-600">9%</text>
+                </g>
+
+                <g onclick="toggleBurnRegion('ant_abd')" onmousemove="showSvgTooltip(event, '軀幹前側 - 下腹（腹部）', 9)" onmouseleave="hideSvgTooltip()">
+                  <path id="svg-part-ant_abd" data-part="ant_abd"
+                    d="M 128 178 L 232 178 L 228 258 L 194 258 L 180 248 L 166 258 L 132 258 Z"
+                    fill="#f1f5f9" stroke="#64748b" stroke-width="1.6" class="body-part-shape" />
+                  <text id="svg-txt-ant_abd" x="180" y="214" text-anchor="middle" class="body-part-label text-xs font-extrabold fill-slate-700">下腹 (腹部)</text>
+                  <text id="svg-sub-ant_abd" x="180" y="231" text-anchor="middle" class="body-part-label text-xs font-black fill-slate-600">9%</text>
+                </g>
+
+                <g onclick="toggleBurnRegion('ant_r_upper_arm')" onmousemove="showSvgTooltip(event, '右上臂前面', 2.25)" onmouseleave="hideSvgTooltip()">
+                  <path id="svg-part-ant_r_upper_arm" data-part="ant_r_upper_arm"
+                    d="M 122 102 L 94 114 L 74 196 L 104 202 L 125 142 Z"
+                    fill="#f1f5f9" stroke="#64748b" stroke-width="1.6" class="body-part-shape" />
+                  <text id="svg-txt-ant_r_upper_arm" x="97" y="152" text-anchor="middle" class="body-part-label text-[9.5px] font-bold fill-slate-700">右上臂</text>
+                  <text id="svg-sub-ant_r_upper_arm" x="97" y="164" text-anchor="middle" class="body-part-label text-[9.5px] font-extrabold fill-slate-600">2.25%</text>
+                </g>
+
+                <g onclick="toggleBurnRegion('ant_r_forearm')" onmousemove="showSvgTooltip(event, '右前臂與手掌前面', 2.25)" onmouseleave="hideSvgTooltip()">
+                  <path id="svg-part-ant_r_forearm" data-part="ant_r_forearm"
+                    d="M 74 196 L 104 202 L 84 282 L 78 314 C 75 322, 61 320, 61 310 L 63 278 Z"
+                    fill="#f1f5f9" stroke="#64748b" stroke-width="1.6" class="body-part-shape" />
+                  <text id="svg-txt-ant_r_forearm" x="80" y="244" text-anchor="middle" class="body-part-label text-[9.5px] font-bold fill-slate-700">右前臂</text>
+                  <text id="svg-sub-ant_r_forearm" x="80" y="256" text-anchor="middle" class="body-part-label text-[9.5px] font-extrabold fill-slate-600">2.25%</text>
+                </g>
+
+                <g onclick="toggleBurnRegion('ant_l_upper_arm')" onmousemove="showSvgTooltip(event, '左上臂前面', 2.25)" onmouseleave="hideSvgTooltip()">
+                  <path id="svg-part-ant_l_upper_arm" data-part="ant_l_upper_arm"
+                    d="M 238 102 L 266 114 L 286 196 L 256 202 L 235 142 Z"
+                    fill="#f1f5f9" stroke="#64748b" stroke-width="1.6" class="body-part-shape" />
+                  <text id="svg-txt-ant_l_upper_arm" x="263" y="152" text-anchor="middle" class="body-part-label text-[9.5px] font-bold fill-slate-700">左上臂</text>
+                  <text id="svg-sub-ant_l_upper_arm" x="263" y="164" text-anchor="middle" class="body-part-label text-[9.5px] font-extrabold fill-slate-600">2.25%</text>
+                </g>
+
+                <g onclick="toggleBurnRegion('ant_l_forearm')" onmousemove="showSvgTooltip(event, '左前臂與手掌前面', 2.25)" onmouseleave="hideSvgTooltip()">
+                  <path id="svg-part-ant_l_forearm" data-part="ant_l_forearm"
+                    d="M 286 196 L 256 202 L 276 282 L 282 314 C 285 322, 299 320, 299 310 L 297 278 Z"
+                    fill="#f1f5f9" stroke="#64748b" stroke-width="1.6" class="body-part-shape" />
+                  <text id="svg-txt-ant_l_forearm" x="280" y="244" text-anchor="middle" class="body-part-label text-[9.5px] font-bold fill-slate-700">左前臂</text>
+                  <text id="svg-sub-ant_l_forearm" x="280" y="256" text-anchor="middle" class="body-part-label text-[9.5px] font-extrabold fill-slate-600">2.25%</text>
+                </g>
+
+                <g onclick="toggleBurnRegion('perineum')" onmousemove="showSvgTooltip(event, '會陰部與生殖器', 1)" onmouseleave="hideSvgTooltip()">
+                  <polygon id="svg-part-perineum" data-part="perineum"
+                    points="180,248 196,262 180,286 164,262"
+                    fill="#f1f5f9" stroke="#64748b" stroke-width="1.6" class="body-part-shape" />
+                  <text id="svg-txt-perineum" x="180" y="270" text-anchor="middle" class="body-part-label text-[9px] font-black fill-slate-700">1%</text>
+                </g>
+
+                <g onclick="toggleBurnRegion('ant_r_thigh')" onmousemove="showSvgTooltip(event, '右大腿前面', 4.5)" onmouseleave="hideSvgTooltip()">
+                  <path id="svg-part-ant_r_thigh" data-part="ant_r_thigh"
+                    d="M 132 258 L 164 262 L 176 286 L 171 392 L 131 392 Z"
+                    fill="#f1f5f9" stroke="#64748b" stroke-width="1.6" class="body-part-shape" />
+                  <text id="svg-txt-ant_r_thigh" x="152" y="326" text-anchor="middle" class="body-part-label text-[10px] font-bold fill-slate-700">右大腿</text>
+                  <text id="svg-sub-ant_r_thigh" x="152" y="340" text-anchor="middle" class="body-part-label text-[10px] font-extrabold fill-slate-600">4.5%</text>
+                </g>
+
+                <g onclick="toggleBurnRegion('ant_r_lower_leg')" onmousemove="showSvgTooltip(event, '右小腿與足前面', 4.5)" onmouseleave="hideSvgTooltip()">
+                  <path id="svg-part-ant_r_lower_leg" data-part="ant_r_lower_leg"
+                    d="M 131 392 L 171 392 L 165 508 L 171 530 C 171 538, 128 538, 130 526 L 136 508 Z"
+                    fill="#f1f5f9" stroke="#64748b" stroke-width="1.6" class="body-part-shape" />
+                  <text id="svg-txt-ant_r_lower_leg" x="151" y="454" text-anchor="middle" class="body-part-label text-[10px] font-bold fill-slate-700">右小腿足</text>
+                  <text id="svg-sub-ant_r_lower_leg" x="151" y="468" text-anchor="middle" class="body-part-label text-[10px] font-extrabold fill-slate-600">4.5%</text>
+                </g>
+
+                <g onclick="toggleBurnRegion('ant_l_thigh')" onmousemove="showSvgTooltip(event, '左大腿前面', 4.5)" onmouseleave="hideSvgTooltip()">
+                  <path id="svg-part-ant_l_thigh" data-part="ant_l_thigh"
+                    d="M 228 258 L 196 262 L 184 286 L 189 392 L 229 392 Z"
+                    fill="#f1f5f9" stroke="#64748b" stroke-width="1.6" class="body-part-shape" />
+                  <text id="svg-txt-ant_l_thigh" x="208" y="326" text-anchor="middle" class="body-part-label text-[10px] font-bold fill-slate-700">左大腿</text>
+                  <text id="svg-sub-ant_l_thigh" x="208" y="340" text-anchor="middle" class="body-part-label text-[10px] font-extrabold fill-slate-600">4.5%</text>
+                </g>
+
+                <g onclick="toggleBurnRegion('ant_l_lower_leg')" onmousemove="showSvgTooltip(event, '左小腿與足前面', 4.5)" onmouseleave="hideSvgTooltip()">
+                  <path id="svg-part-ant_l_lower_leg" data-part="ant_l_lower_leg"
+                    d="M 229 392 L 189 392 L 195 508 L 189 530 C 189 538, 232 538, 230 526 L 224 508 Z"
+                    fill="#f1f5f9" stroke="#64748b" stroke-width="1.6" class="body-part-shape" />
+                  <text id="svg-txt-ant_l_lower_leg" x="209" y="454" text-anchor="middle" class="body-part-label text-[10px] font-bold fill-slate-700">左小腿足</text>
+                  <text id="svg-sub-ant_l_lower_leg" x="209" y="468" text-anchor="middle" class="body-part-label text-[10px] font-extrabold fill-slate-600">4.5%</text>
+                </g>
+              </svg>
+            </div>
+
+            <div class="pt-2 border-t border-slate-100 space-y-1.5">
+              <div class="text-[11px] font-bold text-slate-500">⚡ 正面快速整區全選：</div>
+              <div class="flex flex-wrap gap-1.5">
+                <button type="button" onclick="toggleBurnGroup('ant_trunk')" id="svg-grp-ant_trunk" class="px-2.5 py-1.5 text-[11px] font-bold rounded-lg border border-slate-300 bg-slate-50 text-slate-700 active:bg-medblue-50 transition">軀幹前側 (18%)</button>
+                <button type="button" onclick="toggleBurnGroup('ant_r_arm')" id="svg-grp-ant_r_arm" class="px-2.5 py-1.5 text-[11px] font-bold rounded-lg border border-slate-300 bg-slate-50 text-slate-700 active:bg-medblue-50 transition">右上肢前 (4.5%)</button>
+                <button type="button" onclick="toggleBurnGroup('ant_l_arm')" id="svg-grp-ant_l_arm" class="px-2.5 py-1.5 text-[11px] font-bold rounded-lg border border-slate-300 bg-slate-50 text-slate-700 active:bg-medblue-50 transition">左上肢前 (4.5%)</button>
+                <button type="button" onclick="toggleBurnGroup('ant_r_leg')" id="svg-grp-ant_r_leg" class="px-2.5 py-1.5 text-[11px] font-bold rounded-lg border border-slate-300 bg-slate-50 text-slate-700 active:bg-medblue-50 transition">右下肢前 (9%)</button>
+                <button type="button" onclick="toggleBurnGroup('ant_l_leg')" id="svg-grp-ant_l_leg" class="px-2.5 py-1.5 text-[11px] font-bold rounded-lg border border-slate-300 bg-slate-50 text-slate-700 active:bg-medblue-50 transition">左下肢前 (9%)</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="svg-card-posterior" class="hidden bg-white p-4 rounded-2xl shadow-sm border-2 border-medteal-100 flex-col justify-between space-y-3">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+              <div>
+                <h3 class="font-extrabold text-medteal-800 text-sm flex items-center gap-1.5">
+                  <span class="px-2 py-0.5 rounded-md bg-medteal-600 text-white text-[11px]">背面</span>
+                  Posterior 解剖圖
+                </h3>
+                <p class="text-[10px] text-slate-500 mt-0.5">點擊部位直接選取（左側為病人左側 L）</p>
+              </div>
+              <span class="text-xs font-extrabold px-2.5 py-1 rounded-full bg-medteal-50 text-medteal-700 border border-medteal-200">
+                <span id="svg-badge-post-pct">0</span>% / 50%
+              </span>
+            </div>
+
+            <div class="relative w-full max-w-[320px] mx-auto select-none">
+              <svg viewBox="0 0 360 560" class="w-full h-auto drop-shadow-sm" role="img" aria-label="成人背面九法則人體圖">
+                <text x="24" y="28" class="body-part-label text-xs font-black fill-medteal-700">L (病人左側)</text>
+                <text x="336" y="28" text-anchor="end" class="body-part-label text-xs font-black fill-medteal-700">R (病人右側)</text>
+                <line x1="180" y1="14" x2="180" y2="545" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="4 4" />
+
+                <g onclick="toggleBurnRegion('post_head_neck')" onmousemove="showSvgTooltip(event, '頭部與頸部（後面）', 4.5)" onmouseleave="hideSvgTooltip()">
+                  <path id="svg-part-post_head_neck" data-part="post_head_neck"
+                    d="M 152 46 C 152 24, 208 24, 208 46 C 208 66, 200 78, 193 82 L 193 96 L 167 96 L 167 82 C 160 78, 152 66, 152 46 Z"
+                    fill="#f1f5f9" stroke="#64748b" stroke-width="1.6" class="body-part-shape" />
+                  <text id="svg-txt-post_head_neck" x="180" y="54" text-anchor="middle" class="body-part-label text-[10px] font-bold fill-slate-700">頭頸後</text>
+                  <text id="svg-sub-post_head_neck" x="180" y="67" text-anchor="middle" class="body-part-label text-[10px] font-extrabold fill-slate-600">4.5%</text>
+                </g>
+
+                <g onclick="toggleBurnRegion('post_upper_back')" onmousemove="showSvgTooltip(event, '軀幹後側 - 上背（背部）', 9)" onmouseleave="hideSvgTooltip()">
+                  <path id="svg-part-post_upper_back" data-part="post_upper_back"
+                    d="M 122 102 L 167 96 L 193 96 L 238 102 L 232 178 L 128 178 Z"
+                    fill="#f1f5f9" stroke="#64748b" stroke-width="1.6" class="body-part-shape" />
+                  <text id="svg-txt-post_upper_back" x="180" y="136" text-anchor="middle" class="body-part-label text-xs font-extrabold fill-slate-700">上背 (背部)</text>
+                  <text id="svg-sub-post_upper_back" x="180" y="153" text-anchor="middle" class="body-part-label text-xs font-black fill-slate-600">9%</text>
+                </g>
+
+                <g onclick="toggleBurnRegion('post_lower_back')" onmousemove="showSvgTooltip(event, '軀幹後側 - 下背與腰臀', 9)" onmouseleave="hideSvgTooltip()">
+                  <path id="svg-part-post_lower_back" data-part="post_lower_back"
+                    d="M 128 178 L 232 178 L 230 264 L 180 268 L 130 264 Z"
+                    fill="#f1f5f9" stroke="#64748b" stroke-width="1.6" class="body-part-shape" />
+                  <text id="svg-txt-post_lower_back" x="180" y="216" text-anchor="middle" class="body-part-label text-xs font-extrabold fill-slate-700">下背與腰臀</text>
+                  <text id="svg-sub-post_lower_back" x="180" y="233" text-anchor="middle" class="body-part-label text-xs font-black fill-slate-600">9%</text>
+                </g>
+
+                <g onclick="toggleBurnRegion('post_l_upper_arm')" onmousemove="showSvgTooltip(event, '左上臂後面', 2.25)" onmouseleave="hideSvgTooltip()">
+                  <path id="svg-part-post_l_upper_arm" data-part="post_l_upper_arm"
+                    d="M 122 102 L 94 114 L 74 196 L 104 202 L 125 142 Z"
+                    fill="#f1f5f9" stroke="#64748b" stroke-width="1.6" class="body-part-shape" />
+                  <text id="svg-txt-post_l_upper_arm" x="97" y="152" text-anchor="middle" class="body-part-label text-[9.5px] font-bold fill-slate-700">左上臂</text>
+                  <text id="svg-sub-post_l_upper_arm" x="97" y="164" text-anchor="middle" class="body-part-label text-[9.5px] font-extrabold fill-slate-600">2.25%</text>
+                </g>
+
+                <g onclick="toggleBurnRegion('post_l_forearm')" onmousemove="showSvgTooltip(event, '左前臂與手背後面', 2.25)" onmouseleave="hideSvgTooltip()">
+                  <path id="svg-part-post_l_forearm" data-part="post_l_forearm"
+                    d="M 74 196 L 104 202 L 84 282 L 78 314 C 75 322, 61 320, 61 310 L 63 278 Z"
+                    fill="#f1f5f9" stroke="#64748b" stroke-width="1.6" class="body-part-shape" />
+                  <text id="svg-txt-post_l_forearm" x="80" y="244" text-anchor="middle" class="body-part-label text-[9.5px] font-bold fill-slate-700">左前臂</text>
+                  <text id="svg-sub-post_l_forearm" x="80" y="256" text-anchor="middle" class="body-part-label text-[9.5px] font-extrabold fill-slate-600">2.25%</text>
+                </g>
+
+                <g onclick="toggleBurnRegion('post_r_upper_arm')" onmousemove="showSvgTooltip(event, '右上臂後面', 2.25)" onmouseleave="hideSvgTooltip()">
+                  <path id="svg-part-post_r_upper_arm" data-part="post_r_upper_arm"
+                    d="M 238 102 L 266 114 L 286 196 L 256 202 L 235 142 Z"
+                    fill="#f1f5f9" stroke="#64748b" stroke-width="1.6" class="body-part-shape" />
+                  <text id="svg-txt-post_r_upper_arm" x="263" y="152" text-anchor="middle" class="body-part-label text-[9.5px] font-bold fill-slate-700">右上臂</text>
+                  <text id="svg-sub-post_r_upper_arm" x="263" y="164" text-anchor="middle" class="body-part-label text-[9.5px] font-extrabold fill-slate-600">2.25%</text>
+                </g>
+
+                <g onclick="toggleBurnRegion('post_r_forearm')" onmousemove="showSvgTooltip(event, '右前臂與手背後面', 2.25)" onmouseleave="hideSvgTooltip()">
+                  <path id="svg-part-post_r_forearm" data-part="post_r_forearm"
+                    d="M 286 196 L 256 202 L 276 282 L 282 314 C 285 322, 299 320, 299 310 L 297 278 Z"
+                    fill="#f1f5f9" stroke="#64748b" stroke-width="1.6" class="body-part-shape" />
+                  <text id="svg-txt-post_r_forearm" x="280" y="244" text-anchor="middle" class="body-part-label text-[9.5px] font-bold fill-slate-700">右前臂</text>
+                  <text id="svg-sub-post_r_forearm" x="280" y="256" text-anchor="middle" class="body-part-label text-[9.5px] font-extrabold fill-slate-600">2.25%</text>
+                </g>
+
+                <g onclick="toggleBurnRegion('post_l_thigh')" onmousemove="showSvgTooltip(event, '左大腿後面', 4.5)" onmouseleave="hideSvgTooltip()">
+                  <path id="svg-part-post_l_thigh" data-part="post_l_thigh"
+                    d="M 130 264 L 180 268 L 176 392 L 131 392 Z"
+                    fill="#f1f5f9" stroke="#64748b" stroke-width="1.6" class="body-part-shape" />
+                  <text id="svg-txt-post_l_thigh" x="153" y="326" text-anchor="middle" class="body-part-label text-[10px] font-bold fill-slate-700">左大腿</text>
+                  <text id="svg-sub-post_l_thigh" x="153" y="340" text-anchor="middle" class="body-part-label text-[10px] font-extrabold fill-slate-600">4.5%</text>
+                </g>
+
+                <g onclick="toggleBurnRegion('post_l_lower_leg')" onmousemove="showSvgTooltip(event, '左小腿與足後面', 4.5)" onmouseleave="hideSvgTooltip()">
+                  <path id="svg-part-post_l_lower_leg" data-part="post_l_lower_leg"
+                    d="M 131 392 L 176 392 L 165 508 L 171 530 C 171 538, 128 538, 130 526 L 136 508 Z"
+                    fill="#f1f5f9" stroke="#64748b" stroke-width="1.6" class="body-part-shape" />
+                  <text id="svg-txt-post_l_lower_leg" x="152" y="454" text-anchor="middle" class="body-part-label text-[10px] font-bold fill-slate-700">左小腿足</text>
+                  <text id="svg-sub-post_l_lower_leg" x="152" y="468" text-anchor="middle" class="body-part-label text-[10px] font-extrabold fill-slate-600">4.5%</text>
+                </g>
+
+                <g onclick="toggleBurnRegion('post_r_thigh')" onmousemove="showSvgTooltip(event, '右大腿後面', 4.5)" onmouseleave="hideSvgTooltip()">
+                  <path id="svg-part-post_r_thigh" data-part="post_r_thigh"
+                    d="M 230 264 L 180 268 L 184 392 L 229 392 Z"
+                    fill="#f1f5f9" stroke="#64748b" stroke-width="1.6" class="body-part-shape" />
+                  <text id="svg-txt-post_r_thigh" x="207" y="326" text-anchor="middle" class="body-part-label text-[10px] font-bold fill-slate-700">右大腿</text>
+                  <text id="svg-sub-post_r_thigh" x="207" y="340" text-anchor="middle" class="body-part-label text-[10px] font-extrabold fill-slate-600">4.5%</text>
+                </g>
+
+                <g onclick="toggleBurnRegion('post_r_lower_leg')" onmousemove="showSvgTooltip(event, '右小腿與足後面', 4.5)" onmouseleave="hideSvgTooltip()">
+                  <path id="svg-part-post_r_lower_leg" data-part="post_r_lower_leg"
+                    d="M 229 392 L 184 392 L 195 508 L 189 530 C 189 538, 232 538, 230 526 L 224 508 Z"
+                    fill="#f1f5f9" stroke="#64748b" stroke-width="1.6" class="body-part-shape" />
+                  <text id="svg-txt-post_r_lower_leg" x="208" y="454" text-anchor="middle" class="body-part-label text-[10px] font-bold fill-slate-700">右小腿足</text>
+                  <text id="svg-sub-post_r_lower_leg" x="208" y="468" text-anchor="middle" class="body-part-label text-[10px] font-extrabold fill-slate-600">4.5%</text>
+                </g>
+              </svg>
+            </div>
+
+            <div class="pt-2 border-t border-slate-100 space-y-1.5">
+              <div class="text-[11px] font-bold text-slate-500">⚡ 背面快速整區全選：</div>
+              <div class="flex flex-wrap gap-1.5">
+                <button type="button" onclick="toggleBurnGroup('post_trunk')" id="svg-grp-post_trunk" class="px-2.5 py-1.5 text-[11px] font-bold rounded-lg border border-slate-300 bg-slate-50 text-slate-700 active:bg-medteal-50 transition">軀幹後側 (18%)</button>
+                <button type="button" onclick="toggleBurnGroup('post_l_arm')" id="svg-grp-post_l_arm" class="px-2.5 py-1.5 text-[11px] font-bold rounded-lg border border-slate-300 bg-slate-50 text-slate-700 active:bg-medteal-50 transition">左上肢後 (4.5%)</button>
+                <button type="button" onclick="toggleBurnGroup('post_r_arm')" id="svg-grp-post_r_arm" class="px-2.5 py-1.5 text-[11px] font-bold rounded-lg border border-slate-300 bg-slate-50 text-slate-700 active:bg-medteal-50 transition">右上肢後 (4.5%)</button>
+                <button type="button" onclick="toggleBurnGroup('post_l_leg')" id="svg-grp-post_l_leg" class="px-2.5 py-1.5 text-[11px] font-bold rounded-lg border border-slate-300 bg-slate-50 text-slate-700 active:bg-medteal-50 transition">左下肢後 (9%)</button>
+                <button type="button" onclick="toggleBurnGroup('post_r_leg')" id="svg-grp-post_r_leg" class="px-2.5 py-1.5 text-[11px] font-bold rounded-lg border border-slate-300 bg-slate-50 text-slate-700 active:bg-medteal-50 transition">右下肢後 (9%)</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-white p-3.5 rounded-2xl shadow-sm border border-slate-200/90 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-extrabold text-slate-700">
+              <i class="fa-solid fa-tags text-amber-500 mr-1"></i>已選取部位（點擊 ✕ 移除）：
+            </span>
+            <span class="text-[11px] font-bold text-slate-400" id="selected-parts-count">0 個部位</span>
+          </div>
+          <div id="selected-parts-chips" class="flex flex-wrap gap-1.5 min-h-[26px] items-center">
+            <span class="text-xs text-slate-400">尚未點選任何解剖部位...</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 模式 B：列表按鈕勾選模式 -->
+      <div id="burn-list-mode-container" class="hidden space-y-3">
+        <div class="grid grid-cols-2 gap-1.5 bg-slate-200/80 p-1 rounded-2xl">
+          <button type="button" onclick="switchBurnSideMobile('anterior')" id="mob-btn-anterior" class="py-2.5 px-2 rounded-xl text-xs font-extrabold bg-white text-medblue-700 shadow-sm transition">
+            🧍 正面列表 (50%)
+          </button>
+          <button type="button" onclick="switchBurnSideMobile('posterior')" id="mob-btn-posterior" class="py-2.5 px-2 rounded-xl text-xs font-bold text-slate-600 transition">
+            🔙 背面列表 (50%)
+          </button>
+        </div>
+
+        <div class="space-y-4">
+          <div id="burn-col-anterior" class="bg-white p-4 rounded-2xl shadow-sm border-2 border-medblue-100 space-y-3">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+              <h3 class="font-extrabold text-medblue-800 text-sm flex items-center gap-1.5">
+                <span class="px-2 py-0.5 rounded-md bg-medblue-600 text-white text-[11px]">正面</span>
+                Anterior 部位勾選
+              </h3>
+              <span class="text-xs font-extrabold px-2.5 py-1 rounded-full bg-medblue-50 text-medblue-700 border border-medblue-200">
+                <span id="badge-ant-pct">0</span>% / 50%
+              </span>
+            </div>
+            <div id="burn-anterior-container" class="space-y-2.5"></div>
+          </div>
+
+          <div id="burn-col-posterior" class="hidden bg-white p-4 rounded-2xl shadow-sm border-2 border-medteal-100 space-y-3">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+              <h3 class="font-extrabold text-medteal-800 text-sm flex items-center gap-1.5">
+                <span class="px-2 py-0.5 rounded-md bg-medteal-600 text-white text-[11px]">背面</span>
+                Posterior 部位勾選
+              </h3>
+              <span class="text-xs font-extrabold px-2.5 py-1 rounded-full bg-medteal-50 text-medteal-700 border border-medteal-200">
+                <span id="badge-post-pct">0</span>% / 50%
+              </span>
+            </div>
+            <div id="burn-posterior-container" class="space-y-2.5"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 手掌法微調列 -->
+      <div class="bg-white p-3.5 rounded-2xl shadow-sm border border-slate-200/90 space-y-2.5">
+        <div>
+          <label for="burn-extra-palm" class="text-xs font-extrabold text-slate-800 flex items-center gap-1">
+            ✋ 手掌法微調（零星散在燒傷 %）
+          </label>
+          <span class="text-[11px] text-slate-500">病人單手含五指併攏 ≈ 1% TBSA</span>
+        </div>
+        <div class="flex items-center justify-between gap-2">
+          <button type="button" onclick="adjustPalm(-1)" class="flex-1 h-11 rounded-xl bg-slate-100 border border-slate-300 font-extrabold text-base text-slate-700 active:scale-95 transition">-1%</button>
+          <input type="number" inputmode="decimal" id="burn-extra-palm" value="0" min="-50" max="50" step="0.5" oninput="syncTbsaFromRegions()" class="w-24 text-center py-2.5 rounded-xl border-2 border-slate-300 font-extrabold text-base text-slate-800 focus:ring-2 focus:ring-medblue-600 focus:outline-none">
+          <button type="button" onclick="adjustPalm(1)" class="flex-1 h-11 rounded-xl bg-slate-100 border border-slate-300 font-extrabold text-base text-slate-700 active:scale-95 transition">+1%</button>
+        </div>
+      </div>
+
+      <!-- Parkland 輸液復甦公式計算機 -->
+      <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200/90 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
+          <h3 class="font-extrabold text-slate-800 text-sm flex items-center gap-1.5">
+            💧 Parkland 輸液復甦 (LR)
+          </h3>
+          <span id="burn-indication-badge" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">
+            待輸入體重與面積
+          </span>
+        </div>
+
+        <div class="space-y-3">
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-[11px] font-bold text-slate-700 mb-1">總燒傷面積 (%TBSA)</label>
+              <div class="relative">
+                <input type="number" inputmode="decimal" id="burn-total-tbsa" value="0" min="0" max="100" step="0.25" oninput="onManualTbsaInput()" class="w-full px-3 py-2.5 rounded-xl border-2 border-amber-300 bg-amber-50/40 font-black text-amber-700 text-base focus:ring-2 focus:ring-amber-500 focus:outline-none">
+                <span class="absolute right-2.5 top-3 text-[11px] font-bold text-amber-600">%</span>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-[11px] font-bold text-slate-700 mb-1">病人體重 (kg)</label>
+              <div class="relative">
+                <input type="number" inputmode="decimal" id="burn-weight" placeholder="65" min="1" max="300" step="0.1" oninput="calculateBurn()" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 font-extrabold text-slate-800 text-base focus:ring-2 focus:ring-medblue-600 focus:outline-none">
+                <span class="absolute right-2.5 top-3 text-[11px] font-bold text-slate-400">kg</span>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-[11px] font-bold text-slate-700 mb-1">燒傷發生至今「已過小時數」 (hr)</label>
+            <div class="relative">
+              <input type="number" inputmode="decimal" id="burn-elapsed-hr" value="0" min="0" max="24" step="0.5" oninput="calculateBurn()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 font-extrabold text-slate-800 text-base focus:ring-2 focus:ring-medblue-600 focus:outline-none">
+              <span class="absolute right-3 top-3 text-[11px] font-bold text-slate-400">hr (預設 0)</span>
+            </div>
+          </div>
+        </div>
+
+        <div id="burn-under20-notice" class="hidden bg-sky-50 border border-sky-200 p-3 rounded-xl text-[11px] text-sky-900 flex items-start gap-2">
+          <span class="text-sm">ℹ️</span>
+          <span>燒傷面積 <strong>&lt; 20% TBSA</strong>，成人通常無需啟動標準 Parkland 大量輸液復甦，建議依醫囑給予一般維持輸液即可。</span>
+        </div>
+
+        <div class="bg-gradient-to-r from-medblue-800 via-medblue-900 to-slate-900 text-white p-4 rounded-2xl shadow-md space-y-2.5">
+          <div>
+            <div class="text-[11px] font-bold text-medblue-200">前 24 小時 LR 總輸液量（4 mL × kg × %TBSA）</div>
+            <div class="text-3xl font-black mt-0.5">
+              <span id="res-parkland-total">0</span> <span class="text-xs font-semibold text-medblue-200">mL</span>
+            </div>
+          </div>
+          <div class="text-[11px] text-medblue-100 bg-white/10 p-2.5 rounded-xl border border-white/15 space-y-0.5">
+            <p class="font-bold text-white">📌 直接分成三個 8 小時給液原則：</p>
+            <p>• 0-8 hr：給 <strong>1/2</strong> ｜ 8-16 hr：給 <strong>1/4</strong> ｜ 16-24 hr：給 <strong>1/4</strong></p>
+          </div>
+        </div>
+
+        <div class="space-y-2.5">
+          <div class="bg-amber-50 border-2 border-amber-300 p-4 rounded-2xl space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-extrabold text-amber-900">第 1 個 8 小時（總量 1/2）</span>
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-500 text-white">0 - 8 hr</span>
+            </div>
+            <div class="flex items-baseline justify-between">
+              <div class="text-2xl font-black text-amber-950">
+                <span id="res-parkland-p1-vol">0</span> <span class="text-xs font-bold">mL</span>
+              </div>
+              <div class="text-right">
+                <span class="text-[11px] font-bold text-amber-900">幫浦：</span>
+                <span class="text-xl font-black text-orange-600"><span id="res-parkland-p1-rate">0</span> <span class="text-xs font-bold">mL/hr</span></span>
+              </div>
+            </div>
+            <div class="text-[11px] font-bold text-amber-800 pt-1 border-t border-amber-200/80" id="res-parkland-p1-hr-label">
+              剩餘 8 hr 輸注計算
+            </div>
+          </div>
+
+          <div class="bg-medblue-50 border-2 border-medblue-300 p-4 rounded-2xl space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-extrabold text-medblue-900">第 2 個 8 小時（總量 1/4）</span>
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-medblue-600 text-white">8 - 16 hr</span>
+            </div>
+            <div class="flex items-baseline justify-between">
+              <div class="text-2xl font-black text-medblue-950">
+                <span id="res-parkland-p2-vol">0</span> <span class="text-xs font-bold">mL</span>
+              </div>
+              <div class="text-right">
+                <span class="text-[11px] font-bold text-medblue-900">幫浦：</span>
+                <span class="text-xl font-black text-medblue-700"><span id="res-parkland-p2-rate">0</span> <span class="text-xs font-bold">mL/hr</span></span>
+              </div>
+            </div>
+            <div class="text-[11px] font-bold text-medblue-700 pt-1 border-t border-medblue-200/80">
+              第 9 ~ 16 小時（共 8 hr 均速輸注）
+            </div>
+          </div>
+
+          <div class="bg-medteal-50 border-2 border-medteal-300 p-4 rounded-2xl space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-extrabold text-medteal-900">第 3 個 8 小時（總量 1/4）</span>
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-medteal-600 text-white">16 - 24 hr</span>
+            </div>
+            <div class="flex items-baseline justify-between">
+              <div class="text-2xl font-black text-medteal-950">
+                <span id="res-parkland-p3-vol">0</span> <span class="text-xs font-bold">mL</span>
+              </div>
+              <div class="text-right">
+                <span class="text-[11px] font-bold text-medteal-900">幫浦：</span>
+                <span class="text-xl font-black text-medteal-700"><span id="res-parkland-p3-rate">0</span> <span class="text-xs font-bold">mL/hr</span></span>
+              </div>
+            </div>
+            <div class="text-[11px] font-bold text-medteal-700 pt-1 border-t border-medteal-200/80">
+              第 17 ~ 24 小時（共 8 hr 均速輸注）
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-slate-800 text-white p-3.5 rounded-xl space-y-1 text-[11px]">
+          <div class="font-bold text-slate-200">🎯 成人復甦尿量目標（依每小時尿量調整流速）：</div>
+          <div class="font-extrabold text-emerald-300" id="res-burn-target-normal">一般熱燒傷：0.5 - 1.0 mL/kg/hr</div>
+          <div class="font-extrabold text-amber-300" id="res-burn-target-elec">電燒傷：1.0 - 1.5 mL/kg/hr</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- 模組 3：【輸出入量 (I/O) 與尿量評估】 -->
+    <!-- ========================================== -->
+    <section id="panel-io" class="module-panel hidden fade-in space-y-4">
+      <div class="bg-white p-3.5 rounded-2xl shadow-sm border border-slate-200/90 space-y-2">
+        <div class="flex items-center justify-between gap-1">
+          <h2 class="text-base font-extrabold text-slate-800 flex items-center gap-1.5 truncate">
+            <span class="w-1.5 h-5 bg-medblue-600 rounded-full flex-shrink-0"></span>
+            I/O 與尿量評估
+          </h2>
+          <div class="flex items-center gap-1 flex-shrink-0">
+            <button onclick="saveRecord('io')" class="px-2.5 py-1.5 text-xs font-extrabold rounded-xl bg-medteal-600 text-white active:scale-95 transition shadow-sm">
+              💾 存紀錄
+            </button>
+            <button onclick="copyModuleSummary('io')" class="px-2 py-1.5 text-xs font-bold rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 active:scale-95 transition">
+              📋
+            </button>
+            <button onclick="fillIoExample()" class="px-2 py-1.5 text-xs font-bold rounded-xl bg-medblue-50 text-medblue-700 border border-medblue-200 active:scale-95 transition">
+              ✨
+            </button>
+            <button onclick="resetIo()" class="px-2 py-1.5 text-xs font-bold rounded-xl bg-slate-100 text-slate-600 active:scale-95 transition">
+              🔄
+            </button>
+          </div>
+        </div>
+        <p class="text-[11px] text-slate-500">支援快速累加按鈕，即時評估體液淨平衡與腎臟灌流是否達標</p>
+      </div>
+
+      <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200/90 space-y-4">
+        <h3 class="font-extrabold text-slate-800 border-b border-slate-100 pb-2 flex items-center justify-between text-sm">
+          <span>1. 輸出入量淨平衡 (I/O Balance)</span>
+          <span class="text-[11px] font-semibold text-slate-500">單位：mL</span>
+        </h3>
+
+        <div id="io-net-card" class="bg-slate-800 text-white p-4 rounded-2xl flex items-center justify-between transition-colors">
+          <div>
+            <div class="text-[11px] font-bold text-slate-300">淨體液平衡 (Intake - Output)</div>
+            <div id="res-io-status" class="text-[11px] font-semibold text-medteal-300 mt-1">請輸入或點擊按鈕累加數值</div>
+          </div>
+          <div class="text-right flex-shrink-0 ml-2">
+            <span id="res-io-net" class="text-2xl font-black">0</span>
+            <span class="text-xs text-slate-300 font-bold">mL</span>
+          </div>
+        </div>
+
+        <div class="bg-medblue-50/60 p-3.5 rounded-2xl border border-medblue-200/80 space-y-2.5">
+          <div class="font-extrabold text-medblue-800 text-xs flex items-center justify-between">
+            <span>📥 輸入量 (Intake)</span>
+            <span class="text-xs bg-medblue-600 text-white px-2.5 py-0.5 rounded-lg font-bold"><span id="total-intake">0</span> mL</span>
+          </div>
+
+          <div class="space-y-2.5">
+            <div>
+              <div class="flex items-center justify-between">
+                <label class="text-xs font-bold text-slate-700">口服液體</label>
+                <div class="flex gap-1">
+                  <button type="button" onclick="addIoVal('in-oral', 50)" class="px-2 py-1 text-[11px] font-bold bg-white border border-medblue-200 text-medblue-700 rounded-lg active:bg-medblue-100">+50</button>
+                  <button type="button" onclick="addIoVal('in-oral', 100)" class="px-2 py-1 text-[11px] font-bold bg-white border border-medblue-200 text-medblue-700 rounded-lg active:bg-medblue-100">+100</button>
+                  <button type="button" onclick="addIoVal('in-oral', 250)" class="px-2 py-1 text-[11px] font-bold bg-white border border-medblue-200 text-medblue-700 rounded-lg active:bg-medblue-100">+250</button>
+                </div>
+              </div>
+              <input type="number" inputmode="decimal" id="in-oral" placeholder="0" oninput="calcIoBalance()" class="w-full mt-1 px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-extrabold">
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between">
+                <label class="text-xs font-bold text-slate-700">管灌與沖管水</label>
+                <div class="flex gap-1">
+                  <button type="button" onclick="addIoVal('in-ng', 50)" class="px-2 py-1 text-[11px] font-bold bg-white border border-medblue-200 text-medblue-700 rounded-lg active:bg-medblue-100">+50</button>
+                  <button type="button" onclick="addIoVal('in-ng', 250)" class="px-2 py-1 text-[11px] font-bold bg-white border border-medblue-200 text-medblue-700 rounded-lg active:bg-medblue-100">+250</button>
+                </div>
+              </div>
+              <input type="number" inputmode="decimal" id="in-ng" placeholder="0" oninput="calcIoBalance()" class="w-full mt-1 px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-extrabold">
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between">
+                <label class="text-xs font-bold text-slate-700">靜脈輸液 (IVF)</label>
+                <div class="flex gap-1">
+                  <button type="button" onclick="addIoVal('in-ivf', 100)" class="px-2 py-1 text-[11px] font-bold bg-white border border-medblue-200 text-medblue-700 rounded-lg active:bg-medblue-100">+100</button>
+                  <button type="button" onclick="addIoVal('in-ivf', 250)" class="px-2 py-1 text-[11px] font-bold bg-white border border-medblue-200 text-medblue-700 rounded-lg active:bg-medblue-100">+250</button>
+                  <button type="button" onclick="addIoVal('in-ivf', 500)" class="px-2 py-1 text-[11px] font-bold bg-white border border-medblue-200 text-medblue-700 rounded-lg active:bg-medblue-100">+500</button>
+                </div>
+              </div>
+              <input type="number" inputmode="decimal" id="in-ivf" placeholder="0" oninput="calcIoBalance()" class="w-full mt-1 px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-extrabold">
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <div class="flex items-center justify-between">
+                  <label class="text-[11px] font-bold text-slate-700">針劑稀釋</label>
+                  <button type="button" onclick="addIoVal('in-meds', 50)" class="px-1.5 py-0.5 text-[10px] font-bold bg-white border border-medblue-200 text-medblue-700 rounded">+50</button>
+                </div>
+                <input type="number" inputmode="decimal" id="in-meds" placeholder="0" oninput="calcIoBalance()" class="w-full mt-1 px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-extrabold">
+              </div>
+
+              <div>
+                <div class="flex items-center justify-between">
+                  <label class="text-[11px] font-bold text-slate-700">輸血量</label>
+                  <button type="button" onclick="addIoVal('in-blood', 250)" class="px-1.5 py-0.5 text-[10px] font-bold bg-white border border-medblue-200 text-medblue-700 rounded">+250</button>
+                </div>
+                <input type="number" inputmode="decimal" id="in-blood" placeholder="0" oninput="calcIoBalance()" class="w-full mt-1 px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-extrabold">
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-amber-50/60 p-3.5 rounded-2xl border border-amber-200/80 space-y-2.5">
+          <div class="font-extrabold text-amber-900 text-xs flex items-center justify-between">
+            <span>📤 輸出量 (Output)</span>
+            <span class="text-xs bg-amber-600 text-white px-2.5 py-0.5 rounded-lg font-bold"><span id="total-output">0</span> mL</span>
+          </div>
+
+          <div>
+            <div class="flex items-center justify-between">
+              <label class="text-xs font-bold text-slate-700">尿液 (Urine)</label>
+              <div class="flex gap-1">
+                <button type="button" onclick="addIoVal('out-urine', 50)" class="px-2 py-1 text-[11px] font-bold bg-white border border-amber-300 text-amber-800 rounded-lg active:bg-amber-100">+50</button>
+                <button type="button" onclick="addIoVal('out-urine', 100)" class="px-2 py-1 text-[11px] font-bold bg-white border border-amber-300 text-amber-800 rounded-lg active:bg-amber-100">+100</button>
+                <button type="button" onclick="addIoVal('out-urine', 250)" class="px-2 py-1 text-[11px] font-bold bg-white border border-amber-300 text-amber-800 rounded-lg active:bg-amber-100">+250</button>
+              </div>
+            </div>
+            <input type="number" inputmode="decimal" id="out-urine" placeholder="0" oninput="calcIoBalance()" class="w-full mt-1 px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-extrabold">
+          </div>
+
+          <div class="grid grid-cols-3 gap-2">
+            <div>
+              <div class="flex items-center justify-between">
+                <label class="text-[11px] font-bold text-slate-700 truncate">引流管液</label>
+                <button type="button" onclick="addIoVal('out-drain', 50)" class="px-1.5 py-0.5 text-[10px] font-bold bg-white border border-amber-300 text-amber-800 rounded">+50</button>
+              </div>
+              <input type="number" inputmode="decimal" id="out-drain" placeholder="0" oninput="calcIoBalance()" class="w-full mt-1 px-2.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-extrabold">
+            </div>
+            <div>
+              <div class="flex items-center justify-between">
+                <label class="text-[11px] font-bold text-slate-700 truncate">嘔吐/水便</label>
+                <button type="button" onclick="addIoVal('out-vomit', 50)" class="px-1.5 py-0.5 text-[10px] font-bold bg-white border border-amber-300 text-amber-800 rounded">+50</button>
+              </div>
+              <input type="number" inputmode="decimal" id="out-vomit" placeholder="0" oninput="calcIoBalance()" class="w-full mt-1 px-2.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-extrabold">
+            </div>
+            <div>
+              <div class="flex items-center justify-between">
+                <label class="text-[11px] font-bold text-slate-700 truncate">失血量</label>
+                <button type="button" onclick="addIoVal('out-blood', 50)" class="px-1.5 py-0.5 text-[10px] font-bold bg-white border border-amber-300 text-amber-800 rounded">+50</button>
+              </div>
+              <input type="number" inputmode="decimal" id="out-blood" placeholder="0" oninput="calcIoBalance()" class="w-full mt-1 px-2.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-extrabold">
+            </div>
+          </div>
+
+          <div class="text-[10px] text-amber-900">
+            ※ 正常成形便與無感流失不計入常規 Output 欄位。
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. 腎臟灌流與尿量評估 (U/O) -->
+      <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200/90 space-y-3.5">
+        <h3 class="font-extrabold text-slate-800 border-b border-slate-100 pb-2 text-sm">2. 腎臟灌流與尿量評估 (U/O)</h3>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">病人族群 / 臨床情境</label>
+          <select id="uo-group" onchange="calcUrineOutput()" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white font-bold text-xs text-slate-800 focus:ring-2 focus:ring-medblue-600 focus:outline-none">
+            <option value="adult">一般成人 (標準 ≥ 0.5 mL/kg/hr)</option>
+            <option value="child">兒童 (標準 ≥ 1.0 mL/kg/hr)</option>
+            <option value="infant">嬰兒 (標準 1.0 - 2.0 mL/kg/hr)</option>
+            <option value="rhabdo">電燒傷 / 橫紋肌溶解 (需維持 1.0 - 1.5 mL/kg/hr)</option>
+          </select>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label class="block text-[11px] font-bold text-slate-700 mb-1">總尿量 (mL)</label>
+            <input type="number" inputmode="decimal" id="uo-vol" placeholder="240" step="any" oninput="calcUrineOutput()" class="w-full px-2.5 py-2.5 rounded-xl border border-slate-300 font-extrabold text-sm text-slate-800 focus:ring-2 focus:ring-medblue-600 focus:outline-none">
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-700 mb-1">體重 (kg)</label>
+            <input type="number" inputmode="decimal" id="uo-weight" placeholder="60" step="any" oninput="calcUrineOutput()" class="w-full px-2.5 py-2.5 rounded-xl border border-slate-300 font-extrabold text-sm text-slate-800 focus:ring-2 focus:ring-medblue-600 focus:outline-none">
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-700 mb-1">時數 (hr)</label>
+            <input type="number" inputmode="decimal" id="uo-hr" value="8" step="any" oninput="calcUrineOutput()" class="w-full px-2.5 py-2.5 rounded-xl border border-slate-300 font-extrabold text-sm text-slate-800 focus:ring-2 focus:ring-medblue-600 focus:outline-none">
+          </div>
+        </div>
+
+        <div id="uo-result-box" class="p-4 rounded-2xl border-2 border-slate-200 bg-slate-50 space-y-2 transition-all">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-slate-600">每公斤每小時單位尿量</span>
+            <span id="uo-badge" class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-slate-200 text-slate-600">待計算</span>
+          </div>
+          <div class="flex items-baseline gap-1.5">
+            <span id="res-uo-rate" class="text-4xl font-black text-slate-800">0.00</span>
+            <span class="text-xs font-bold text-slate-600">mL/kg/hr</span>
+            <span class="text-[11px] font-semibold text-slate-500 ml-auto">(平均 <span id="res-uo-mlhr">0</span> mL/hr)</span>
+          </div>
+          <p id="res-uo-advice" class="text-[11px] text-slate-600 pt-2 border-t border-slate-200/80 leading-relaxed">
+            請輸入總尿量、體重與觀察小時數，系統將自動判定腎臟灌流是否達標。
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- 模組 4：【BMI 與臨床熱量需求】 -->
+    <!-- ========================================== -->
+    <section id="panel-bmi" class="module-panel hidden fade-in space-y-4">
+      <div class="bg-white p-3.5 rounded-2xl shadow-sm border border-slate-200/90 space-y-2">
+        <div class="flex items-center justify-between gap-1">
+          <h2 class="text-base font-extrabold text-slate-800 flex items-center gap-1.5 truncate">
+            <span class="w-1.5 h-5 bg-medteal-600 rounded-full flex-shrink-0"></span>
+            BMI 與臨床熱量
+          </h2>
+          <div class="flex items-center gap-1 flex-shrink-0">
+            <button onclick="saveRecord('bmi')" class="px-2.5 py-1.5 text-xs font-extrabold rounded-xl bg-medteal-600 text-white active:scale-95 transition shadow-sm">
+              💾 存紀錄
+            </button>
+            <button onclick="copyModuleSummary('bmi')" class="px-2 py-1.5 text-xs font-bold rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 active:scale-95 transition">
+              📋
+            </button>
+            <button onclick="fillBmiExample()" class="px-2 py-1.5 text-xs font-bold rounded-xl bg-medblue-50 text-medblue-700 border border-medblue-200 active:scale-95 transition">
+              ✨
+            </button>
+            <button onclick="resetBmi()" class="px-2 py-1.5 text-xs font-bold rounded-xl bg-slate-100 text-slate-600 active:scale-95 transition">
+              🔄
+            </button>
+          </div>
+        </div>
+        <p class="text-[11px] text-slate-500">採用台灣衛福部成人 BMI 標準，並依壓力係數估算每日熱量與蛋白質</p>
+      </div>
+
+      <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200/90 space-y-3.5">
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">身高 (cm)</label>
+            <div class="relative">
+              <input type="number" inputmode="decimal" id="bmi-height" placeholder="170" step="0.1" oninput="calcBmi()" class="w-full px-3.5 py-3 rounded-xl border border-slate-300 font-extrabold text-lg text-slate-800 focus:ring-2 focus:ring-medblue-600 focus:outline-none">
+              <span class="absolute right-3 top-3.5 text-xs font-bold text-slate-400">cm</span>
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">實際體重 (kg)</label>
+            <div class="relative">
+              <input type="number" inputmode="decimal" id="bmi-weight" placeholder="65" step="0.1" oninput="calcBmi()" class="w-full px-3.5 py-3 rounded-xl border border-slate-300 font-extrabold text-lg text-slate-800 focus:ring-2 focus:ring-medblue-600 focus:outline-none">
+              <span class="absolute right-3 top-3.5 text-xs font-bold text-slate-400">kg</span>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">臨床壓力程度 / 營養階段</label>
+          <select id="bmi-stress" onchange="calcBmi()" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white font-bold text-xs text-slate-800 focus:ring-2 focus:ring-medblue-600 focus:outline-none">
+            <option value="25-30|0.8-1.0">一般臥床 / 輕度壓力 (25 - 30 kcal/kg/day)</option>
+            <option value="30-35|1.2-1.5">中度壓力：手術後 / 感染 (30 - 35 kcal/kg/day)</option>
+            <option value="35-40|1.5-2.0">重度壓力：多重創傷 / 敗血症 / 燒傷 (35 - 40 kcal/kg/day)</option>
+            <option value="20-25|1.2-1.5">重症初期許容性低熱量 (20 - 25 kcal/kg/day)</option>
+          </select>
+        </div>
+
+        <div class="bg-slate-50 p-3 rounded-xl border border-slate-200/80 space-y-1.5 text-[11px]">
+          <div class="font-extrabold text-slate-700">📊 台灣衛福部成人 BMI 體位標準：</div>
+          <div class="grid grid-cols-2 gap-1.5 text-center font-bold">
+            <div class="bg-sky-100 text-sky-800 py-1.5 px-2 rounded-lg">過輕 &lt; 18.5</div>
+            <div class="bg-emerald-100 text-emerald-800 py-1.5 px-2 rounded-lg">正常 18.5 - 23.9</div>
+            <div class="bg-amber-100 text-amber-800 py-1.5 px-2 rounded-lg">過重 24.0 - 26.9</div>
+            <div class="bg-rose-100 text-rose-800 py-1.5 px-2 rounded-lg">肥胖 ≥ 27.0</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="space-y-3">
+        <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200/90 flex items-center justify-between">
+          <div>
+            <div class="text-xs font-bold text-slate-500">身體質量指數 (BMI)</div>
+            <div class="mt-1 flex items-baseline gap-1.5">
+              <span id="res-bmi-val" class="text-4xl font-black text-slate-800">--</span>
+              <span class="text-xs font-bold text-slate-500">kg/m²</span>
+            </div>
+            <div class="text-[11px] text-slate-500 mt-1.5">
+              理想體重：<strong id="res-ideal-weight" class="text-slate-800">--</strong> kg
+            </div>
+          </div>
+          <div class="text-right">
+            <span id="res-bmi-badge" class="inline-block px-3 py-1.5 rounded-xl text-xs font-extrabold bg-slate-100 text-slate-600">
+              待輸入
+            </span>
+            <p class="text-[10px] text-slate-400 mt-1.5">衛福部成人標準</p>
+          </div>
+        </div>
+
+        <div class="bg-gradient-to-br from-medteal-700 to-medblue-800 text-white p-4 rounded-2xl shadow-md space-y-3">
+          <span class="text-xs font-bold uppercase tracking-wider text-medteal-200">每日建議總熱量與蛋白質需求</span>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div class="bg-white/10 p-3 rounded-xl border border-white/15">
+              <div class="text-[11px] text-medteal-100">建議每日熱量</div>
+              <div class="text-xl font-black text-white mt-0.5">
+                <span id="res-kcal-range">0 - 0</span> <span class="text-[10px] font-normal text-medteal-200">kcal</span>
+              </div>
+            </div>
+            <div class="bg-white/10 p-3 rounded-xl border border-white/15">
+              <div class="text-[11px] text-medteal-100">建議每日蛋白質</div>
+              <div class="text-xl font-black text-amber-300 mt-0.5">
+                <span id="res-protein-range">0 - 0</span> <span class="text-[10px] font-normal text-medteal-200">g/day</span>
+              </div>
+            </div>
+          </div>
+          <p id="res-bmi-clinical-tip" class="text-[11px] text-medteal-100/90 pt-2 border-t border-white/15 leading-relaxed">
+            ※ 重度肥胖（BMI ≥ 30）或嚴重水腫病人，臨床常改採理想體重或調整體重計算。
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- 模組 5：【病人備忘錄、待辦與 7 天紀錄搜尋】 -->
+    <!-- ========================================== -->
+    <section id="panel-history" class="module-panel hidden fade-in space-y-4">
+      <div class="bg-white p-3.5 rounded-2xl shadow-sm border border-slate-200/90 space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-base font-extrabold text-slate-800 flex items-center gap-1.5">
+            <span class="w-1.5 h-5 bg-medteal-600 rounded-full flex-shrink-0"></span>
+            備忘錄、待辦與 7 天紀錄
+          </h2>
+          <button onclick="confirmClearAllHistory()" class="px-2.5 py-1.5 text-xs font-bold rounded-xl bg-rose-50 text-rose-700 border border-rose-200 active:scale-95 transition">
+            🗑️ 全部清空
+          </button>
+        </div>
+        <p class="text-[11px] text-slate-500">每次紀錄留存時間、僅保留近 7 天；注記皆以醫囑為主，搜尋姓名即可查看備忘錄、待辦與計算內容</p>
+      </div>
+
+      <!-- 姓名搜尋列 -->
+      <div class="bg-white p-3.5 rounded-2xl shadow-sm border border-slate-200/90 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <label for="history-search-input" class="block text-xs font-extrabold text-slate-700">
+            🔍 搜尋病人姓名（查看備忘錄、待辦與 7 天內容）
+          </label>
+          <span id="memo-target-name-badge" class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-medblue-50 text-medblue-700 border border-medblue-200">
+            對象：未指定
+          </span>
+        </div>
+        <div class="relative flex items-center">
+          <input type="text" id="history-search-input" placeholder="輸入姓名搜尋，或點選下方已存姓名..."
+            oninput="onHistorySearchInput()"
+            class="w-full pl-3.5 pr-16 py-2.5 rounded-xl border border-slate-300 text-sm font-bold text-slate-800 focus:ring-2 focus:ring-medblue-600 focus:outline-none">
+          <button type="button" onclick="clearSearchInput()" class="absolute right-2 px-2.5 py-1 text-[11px] font-bold rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200">
+            清除
+          </button>
+        </div>
+
+        <div id="history-name-chips" class="flex flex-wrap gap-1.5 pt-0.5"></div>
+      </div>
+
+      <!-- 該病人備忘錄（注記以醫囑為主 + 一鍵帶入剛剛的計算結果） -->
+      <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200/90 space-y-3">
+        <div class="flex items-center justify-between gap-2 border-b border-slate-100 pb-2">
+          <h3 class="text-xs font-black text-slate-800 flex items-center gap-1.5">
+            <span>📝 病人備忘錄</span>
+            <span class="px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 text-[10px] font-extrabold">注記以醫囑為主</span>
+          </h3>
+          <button type="button" onclick="insertCurrentCalcIntoMemo()" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-medblue-50 text-medblue-700 border border-medblue-200 active:scale-95 transition">
+            ⚡ 一鍵帶入剛剛結果
+          </button>
+        </div>
+
+        <div class="bg-amber-50/80 border border-amber-200 px-3 py-2 rounded-xl text-[11px] text-amber-900 leading-relaxed">
+          ⚕️ <strong>醫囑優先原則：</strong>備忘與注記內容皆以醫師開立之正式醫囑為準，計算數值僅供核對參考。
+        </div>
+
+        <div>
+          <label for="patient-order-note" class="block text-[11px] font-bold text-slate-700 mb-1">
+            醫囑重點注記（以醫囑為主）
+          </label>
+          <input type="text" id="patient-order-note" placeholder="例如：依醫囑維持 U/O ≥ 0.5 mL/kg/hr、NS 500mL IV..."
+            oninput="savePatientMemoAndTodos()"
+            class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50/60 text-xs font-bold text-slate-800 focus:bg-white focus:ring-2 focus:ring-medblue-600 focus:outline-none">
+        </div>
+
+        <div>
+          <label for="patient-memo-text" class="block text-[11px] font-bold text-slate-700 mb-1">
+            備忘錄內容（可按「一鍵帶入剛剛結果」自動附加）
+          </label>
+          <textarea id="patient-memo-text" rows="3" placeholder="輸入病人照護備忘、交班重點或剛剛計算的結果..."
+            oninput="savePatientMemoAndTodos()"
+            class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-800 leading-relaxed focus:ring-2 focus:ring-medblue-600 focus:outline-none"></textarea>
+          <div class="flex items-center justify-between mt-1.5 text-[10px] text-slate-400">
+            <span id="patient-memo-updated">尚未儲存備忘錄</span>
+            <button type="button" onclick="confirmClearPatientMemo()" class="text-rose-600 font-bold hover:underline">
+              清除此人備忘錄
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 該病人待辦事項 -->
+      <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200/90 space-y-3">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+          <h3 class="text-xs font-black text-slate-800">✅ 病人待辦事項</h3>
+          <span id="patient-todo-count" class="text-[10px] font-bold text-slate-500">0 項</span>
+        </div>
+
+        <div class="flex gap-1.5">
+          <input type="text" id="patient-todo-input" placeholder="新增待辦，例如：14:00 核對醫囑與尿量..."
+            onkeydown="if(event.key==='Enter'){addPatientTodo();}"
+            class="flex-grow px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-800 focus:ring-2 focus:ring-medteal-600 focus:outline-none">
+          <button type="button" onclick="addPatientTodo()" class="px-3 py-2 rounded-xl bg-medteal-600 text-white text-xs font-extrabold active:scale-95 transition flex-shrink-0">
+            ＋ 新增
+          </button>
+        </div>
+
+        <div id="patient-todo-list" class="space-y-1.5"></div>
+      </div>
+
+      <div class="flex items-center justify-between px-1 text-xs font-bold text-slate-600">
+        <span id="history-result-summary">共 0 筆近 7 天紀錄</span>
+        <span class="text-[11px] text-medteal-700">保留近 7 天</span>
+      </div>
+
+      <div id="history-list-container" class="space-y-2.5"></div>
+    </section>
+
+  </main>
+
+  <!-- ========================================== -->
+  <!-- 手機原生底部固定導覽列（5 個分頁） -->
+  <!-- ========================================== -->
+  <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 z-30 w-full max-w-[480px] bg-white/95 backdrop-blur-md border-t border-slate-200/90 shadow-[0_-4px_16px_rgba(15,23,42,0.06)] pb-safe" role="tablist">
+    <div class="grid grid-cols-5 gap-0.5 px-1.5 py-1.5">
+      <button onclick="switchTab('meds')" id="tab-meds" class="nav-tab py-2 px-0.5 rounded-xl transition-all flex flex-col items-center justify-center space-y-0.5 bg-medblue-50 text-medblue-700 font-extrabold">
+        <span class="text-base leading-none">💉</span>
+        <span class="text-[10px] tracking-tight">給藥點滴</span>
+      </button>
+      <button onclick="switchTab('burn')" id="tab-burn" class="nav-tab py-2 px-0.5 rounded-xl transition-all flex flex-col items-center justify-center space-y-0.5 text-slate-500 hover:text-slate-800 font-semibold">
+        <span class="text-base leading-none">🔥</span>
+        <span class="text-[10px] tracking-tight">燒燙傷</span>
+      </button>
+      <button onclick="switchTab('io')" id="tab-io" class="nav-tab py-2 px-0.5 rounded-xl transition-all flex flex-col items-center justify-center space-y-0.5 text-slate-500 hover:text-slate-800 font-semibold">
+        <span class="text-base leading-none">💧</span>
+        <span class="text-[10px] tracking-tight">I/O尿量</span>
+      </button>
+      <button onclick="switchTab('bmi')" id="tab-bmi" class="nav-tab py-2 px-0.5 rounded-xl transition-all flex flex-col items-center justify-center space-y-0.5 text-slate-500 hover:text-slate-800 font-semibold">
+        <span class="text-base leading-none">⚖️</span>
+        <span class="text-[10px] tracking-tight">BMI熱量</span>
+      </button>
+      <button onclick="switchTab('history')" id="tab-history" class="nav-tab py-2 px-0.5 rounded-xl transition-all flex flex-col items-center justify-center space-y-0.5 text-slate-500 hover:text-slate-800 font-semibold">
+        <span class="text-base leading-none">🕒</span>
+        <span class="text-[10px] tracking-tight">備忘/7天</span>
+      </button>
+    </div>
+  </nav>
+
+  </div>
+
+  <script>
+    // ==========================================
+    // 0. 姓名同步、備忘錄/待辦、7 天紀錄與刪除確認視窗
+    // ==========================================
+    const STORAGE_KEY = 'clinical_calc_7d_history_v1';
+    const PATIENT_META_KEY = 'clinical_calc_patient_meta_v1';
+    const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+    let currentPatientName = '';
+    let lastActiveCalcModule = 'meds';
+    let pendingDeleteCallback = null;
+
+    function openDeleteModal(title, desc, onConfirm) {
+      pendingDeleteCallback = onConfirm;
+      document.getElementById('delete-modal-title').textContent = title;
+      document.getElementById('delete-modal-desc').textContent = desc;
+      const modal = document.getElementById('delete-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeDeleteModal() {
+      pendingDeleteCallback = null;
+      const modal = document.getElementById('delete-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    document.getElementById('delete-modal-confirm-btn')?.addEventListener('click', () => {
+      const cb = pendingDeleteCallback;
+      closeDeleteModal();
+      if (typeof cb === 'function') cb();
+    });
+
+    function syncPatientName(val, source) {
+      currentPatientName = (val || '').trim();
+      const coverInput = document.getElementById('cover-patient-name');
+      const headerInput = document.getElementById('header-patient-name');
+      if (source !== 'cover' && coverInput && coverInput.value !== val) {
+        coverInput.value = val;
+      }
+      if (source !== 'header' && headerInput && headerInput.value !== val) {
+        headerInput.value = val;
+      }
+      if (!document.getElementById('panel-history')?.classList.contains('hidden')) {
+        loadPatientMetaToUI(getActiveTargetPatientName());
+      }
+    }
+
+    function getActiveTargetPatientName() {
+      const searchVal = (document.getElementById('history-search-input')?.value || '').trim();
+      return searchVal || currentPatientName || '';
+    }
+
+    function getAllPatientMeta() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(PATIENT_META_KEY) || '{}');
+        return raw && typeof raw === 'object' ? raw : {};
+      } catch (e) {
+        return {};
+      }
+    }
+
+    function saveAllPatientMeta(meta) {
+      localStorage.setItem(PATIENT_META_KEY, JSON.stringify(meta));
+    }
+
+    function getPatientEntry(name) {
+      const key = (name || '').trim();
+      if (!key) return { orderNote: '', memo: '', updatedAt: '', todos: [] };
+      const meta = getAllPatientMeta();
+      const entry = meta[key] || {};
+      return {
+        orderNote: entry.orderNote || '',
+        memo: entry.memo || '',
+        updatedAt: entry.updatedAt || '',
+        todos: Array.isArray(entry.todos) ? entry.todos : []
+      };
+    }
+
+    function loadPatientMetaToUI(name) {
+      const target = (name || '').trim();
+      const badge = document.getElementById('memo-target-name-badge');
+      if (badge) {
+        badge.textContent = target ? `對象：${target}` : '對象：未指定';
+      }
+      const entry = getPatientEntry(target);
+      const orderInput = document.getElementById('patient-order-note');
+      const memoTextarea = document.getElementById('patient-memo-text');
+      const updatedEl = document.getElementById('patient-memo-updated');
+
+      if (orderInput) orderInput.value = entry.orderNote;
+      if (memoTextarea) memoTextarea.value = entry.memo;
+      if (updatedEl) {
+        updatedEl.textContent = entry.updatedAt ? `最後更新：${entry.updatedAt}（注記以醫囑為主）` : '尚未儲存備忘錄（注記以醫囑為主）';
+      }
+      renderPatientTodos(target, entry.todos);
+    }
+
+    function savePatientMemoAndTodos(customTodos = null) {
+      const target = getActiveTargetPatientName();
+      const orderInput = document.getElementById('patient-order-note');
+      const memoTextarea = document.getElementById('patient-memo-text');
+      const updatedEl = document.getElementById('patient-memo-updated');
+
+      if (!target) return;
+
+      const meta = getAllPatientMeta();
+      const prev = getPatientEntry(target);
+      const nowText = formatTimestamp(Date.now());
+      const todosToSave = Array.isArray(customTodos) ? customTodos : prev.todos;
+
+      meta[target] = {
+        orderNote: orderInput ? orderInput.value : prev.orderNote,
+        memo: memoTextarea ? memoTextarea.value : prev.memo,
+        updatedAt: nowText,
+        todos: todosToSave
+      };
+      saveAllPatientMeta(meta);
+
+      if (updatedEl) {
+        updatedEl.textContent = `最後更新：${nowText}（注記以醫囑為主）`;
+      }
+      renderHistoryList();
+    }
+
+    function insertCurrentCalcIntoMemo() {
+      const target = getActiveTargetPatientName();
+      if (!target) {
+        showToast('請先輸入姓名或搜尋病人姓名', '⚠️');
+        return;
+      }
+      const snap = buildSnapshotData(lastActiveCalcModule);
+      if (!snap) return;
+
+      const memoTextarea = document.getElementById('patient-memo-text');
+      const timeShort = formatTimestamp(Date.now()).slice(5, 16);
+      const line = `[${timeShort} ${snap.moduleLabel}] ${snap.summary}`;
+      const cur = (memoTextarea?.value || '').trim();
+      if (memoTextarea) {
+        memoTextarea.value = cur ? `${cur}\n${line}` : line;
+      }
+      savePatientMemoAndTodos();
+      showToast(`已將「${snap.moduleLabel}」結果帶入 ${target} 的備忘錄`, '⚡');
+    }
+
+    function confirmClearPatientMemo() {
+      const target = getActiveTargetPatientName();
+      if (!target) {
+        showToast('請先指定病人姓名', '⚠️');
+        return;
+      }
+      openDeleteModal(
+        `清除「${target}」的備忘錄？`,
+        '將清除該病人的醫囑重點注記與備忘錄內容（待辦事項與 7 天計算紀錄不受影響）。',
+        () => {
+          document.getElementById('patient-order-note').value = '';
+          document.getElementById('patient-memo-text').value = '';
+          savePatientMemoAndTodos();
+          showToast(`已清除「${target}」的備忘錄`, '🗑️');
+        }
+      );
+    }
+
+    function addPatientTodo() {
+      const target = getActiveTargetPatientName();
+      if (!target) {
+        showToast('請先輸入姓名或搜尋病人姓名', '⚠️');
+        return;
+      }
+      const input = document.getElementById('patient-todo-input');
+      const text = (input?.value || '').trim();
+      if (!text) return;
+
+      const entry = getPatientEntry(target);
+      const nextTodos = [
+        ...entry.todos,
+        { id: `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, text, done: false }
+      ];
+      input.value = '';
+      savePatientMemoAndTodos(nextTodos);
+      renderPatientTodos(target, nextTodos);
+    }
+
+    function togglePatientTodo(todoId) {
+      const target = getActiveTargetPatientName();
+      if (!target) return;
+      const entry = getPatientEntry(target);
+      const nextTodos = entry.todos.map(t => t.id === todoId ? { ...t, done: !t.done } : t);
+      savePatientMemoAndTodos(nextTodos);
+      renderPatientTodos(target, nextTodos);
+    }
+
+    function confirmDeletePatientTodo(todoId, todoText) {
+      const target = getActiveTargetPatientName();
+      if (!target) return;
+      openDeleteModal(
+        '刪除待辦事項？',
+        `確定刪除「${target}」的待辦：「${todoText}」？`,
+        () => {
+          const entry = getPatientEntry(target);
+          const nextTodos = entry.todos.filter(t => t.id !== todoId);
+          savePatientMemoAndTodos(nextTodos);
+          renderPatientTodos(target, nextTodos);
+          showToast('已刪除待辦事項', '🗑️');
+        }
+      );
+    }
+
+    function renderPatientTodos(target, todos) {
+      const listEl = document.getElementById('patient-todo-list');
+      const countEl = document.getElementById('patient-todo-count');
+      if (!listEl || !countEl) return;
+
+      const doneCount = todos.filter(t => t.done).length;
+      countEl.textContent = `${doneCount}/${todos.length} 完成`;
+
+      if (!target) {
+        listEl.innerHTML = '<div class="text-[11px] text-slate-400 py-1">請先輸入或搜尋病人姓名以管理待辦事項。</div>';
+        return;
+      }
+      if (todos.length === 0) {
+        listEl.innerHTML = '<div class="text-[11px] text-slate-400 py-1">目前尚無待辦事項。</div>';
+        return;
+      }
+
+      listEl.innerHTML = todos.map(t => `
+        <div class="flex items-center justify-between gap-2 bg-slate-50 border border-slate-200/80 px-3 py-2 rounded-xl">
+          <button type="button" onclick="togglePatientTodo('${t.id}')" class="flex items-center gap-2 text-left flex-grow min-w-0">
+            <span class="w-4 h-4 rounded flex items-center justify-center border text-[10px] flex-shrink-0 ${
+              t.done ? 'bg-medteal-600 border-medteal-600 text-white' : 'bg-white border-slate-300 text-transparent'
+            }">✓</span>
+            <span class="text-xs font-bold truncate ${t.done ? 'line-through text-slate-400' : 'text-slate-700'}">${escapeHtml(t.text)}</span>
+          </button>
+          <button type="button" onclick="confirmDeletePatientTodo('${t.id}', '${escapeHtml(t.text.replace(/'/g, "\\'"))}')" class="text-[11px] font-bold text-rose-500 px-1.5 py-0.5 rounded hover:bg-rose-50 flex-shrink-0">
+            ✕
+          </button>
+        </div>
+      `).join('');
+    }
+
+    function getPrunedRecords() {
+      const now = Date.now();
+      let raw = [];
+      try {
+        raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+        if (!Array.isArray(raw)) raw = [];
+      } catch (e) {
+        raw = [];
+      }
+      const valid = raw.filter(item => item && typeof item.timestamp === 'number' && (now - item.timestamp) <= SEVEN_DAYS_MS);
+      if (valid.length !== raw.length) {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(valid));
+      }
+      return valid;
+    }
+
+    function savePrunedRecords(list) {
+      const now = Date.now();
+      const valid = list.filter(item => item && typeof item.timestamp === 'number' && (now - item.timestamp) <= SEVEN_DAYS_MS);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(valid));
+      updateHeader7dBadge();
+    }
+
+    function updateHeader7dBadge() {
+      const records = getPrunedRecords();
+      const badge = document.getElementById('header-7d-count');
+      if (badge) {
+        badge.textContent = `7天內 ${records.length} 筆`;
+      }
+    }
+
+    function formatTimestamp(ts) {
+      const d = new Date(ts);
+      const pad = n => String(n).padStart(2, '0');
+      return `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+    }
+
+    function buildSnapshotData(mod) {
+      if (mod === 'meds') {
+        const isDripVisible = !document.getElementById('subpanel-drip').classList.contains('hidden');
+        if (isDripVisible) {
+          const perSec = document.getElementById('res-drip-drops-per-sec').textContent;
+          const gtt = document.getElementById('res-drip-gtt').textContent;
+          const mlhr = document.getElementById('res-drip-mlhr').textContent;
+          const vol = document.getElementById('drip-vol').value || 0;
+          const hr = document.getElementById('drip-hr').value || 0;
+          const min = document.getElementById('drip-min').value || 0;
+          const factor = document.querySelector('input[name="drip-factor"]:checked')?.value || 20;
+          return {
+            moduleLabel: '靜脈點滴',
+            summary: `1 秒 ${perSec} 滴｜${gtt} gtt/min｜${mlhr} mL/hr`,
+            payload: { sub: 'drip', vol, hr, min, factor }
+          };
+        } else {
+          const val = document.getElementById('res-dose-val').textContent;
+          const unit = document.getElementById('res-dose-unit').textContent;
+          const conv = document.getElementById('res-dose-conversion').textContent;
+          return {
+            moduleLabel: '給藥抽藥',
+            summary: `應給 ${val} ${unit}｜${conv}`,
+            payload: {
+              sub: 'dose',
+              desired: document.getElementById('dose-desired').value,
+              desiredUnit: document.getElementById('dose-desired-unit').value,
+              onhand: document.getElementById('dose-onhand').value,
+              onhandUnit: document.getElementById('dose-onhand-unit').value,
+              qty: document.getElementById('dose-qty').value,
+              formUnit: document.getElementById('dose-form-unit').value
+            }
+          };
+        }
+      }
+      if (mod === 'burn') {
+        const tbsa = document.getElementById('burn-total-tbsa').value || 0;
+        const weight = document.getElementById('burn-weight').value || 0;
+        const elapsed = document.getElementById('burn-elapsed-hr').value || 0;
+        const total24 = document.getElementById('res-parkland-total').textContent;
+        const p1Vol = document.getElementById('res-parkland-p1-vol').textContent;
+        const p1Rate = document.getElementById('res-parkland-p1-rate').textContent;
+        const p2Rate = document.getElementById('res-parkland-p2-rate').textContent;
+        const p3Rate = document.getElementById('res-parkland-p3-rate').textContent;
+        return {
+          moduleLabel: '燒燙傷/Parkland',
+          summary: `${tbsa}% TBSA｜24hr總量 ${total24} mL｜前8hr ${p1Vol} mL (${p1Rate} mL/hr)｜8-16hr ${p2Rate} mL/hr｜16-24hr ${p3Rate} mL/hr`,
+          payload: {
+            regions: Array.from(selectedBurnRegions),
+            palm: document.getElementById('burn-extra-palm').value,
+            tbsa,
+            weight,
+            elapsed
+          }
+        };
+      }
+      if (mod === 'io') {
+        const totalIn = document.getElementById('total-intake').textContent;
+        const totalOut = document.getElementById('total-output').textContent;
+        const net = document.getElementById('res-io-net').textContent;
+        const uoRate = document.getElementById('res-uo-rate').textContent;
+        return {
+          moduleLabel: 'I/O與尿量',
+          summary: `Intake ${totalIn} mL / Output ${totalOut} mL，淨平衡 ${net} mL｜單位尿量 ${uoRate} mL/kg/hr`,
+          payload: {
+            inOral: document.getElementById('in-oral').value,
+            inNg: document.getElementById('in-ng').value,
+            inIvf: document.getElementById('in-ivf').value,
+            inMeds: document.getElementById('in-meds').value,
+            inBlood: document.getElementById('in-blood').value,
+            outUrine: document.getElementById('out-urine').value,
+            outDrain: document.getElementById('out-drain').value,
+            outVomit: document.getElementById('out-vomit').value,
+            outBlood: document.getElementById('out-blood').value,
+            uoGroup: document.getElementById('uo-group').value,
+            uoVol: document.getElementById('uo-vol').value,
+            uoWeight: document.getElementById('uo-weight').value,
+            uoHr: document.getElementById('uo-hr').value
+          }
+        };
+      }
+      if (mod === 'bmi') {
+        const bmi = document.getElementById('res-bmi-val').textContent;
+        const badge = document.getElementById('res-bmi-badge').textContent.trim();
+        const kcal = document.getElementById('res-kcal-range').textContent;
+        const prot = document.getElementById('res-protein-range').textContent;
+        return {
+          moduleLabel: 'BMI與熱量',
+          summary: `BMI ${bmi} (${badge})｜熱量 ${kcal} kcal｜蛋白質 ${prot} g/day`,
+          payload: {
+            height: document.getElementById('bmi-height').value,
+            weight: document.getElementById('bmi-weight').value,
+            stress: document.getElementById('bmi-stress').value
+          }
+        };
+      }
+      return null;
+    }
+
+    function saveRecord(mod) {
+      lastActiveCalcModule = mod;
+      const nameInputVal = (document.getElementById('header-patient-name').value || currentPatientName || '').trim();
+      if (!nameInputVal) {
+        showToast('請先輸入姓名再儲存紀錄', '⚠️');
+        document.getElementById('header-patient-name').focus();
+        return;
+      }
+      syncPatientName(nameInputVal, 'header');
+
+      const snap = buildSnapshotData(mod);
+      if (!snap) return;
+
+      const records = getPrunedRecords();
+      const now = Date.now();
+      records.unshift({
+        id: `${now}_${Math.random().toString(36).slice(2, 7)}`,
+        name: nameInputVal,
+        timestamp: now,
+        timeText: formatTimestamp(now),
+        module: mod,
+        moduleLabel: snap.moduleLabel,
+        summary: snap.summary,
+        payload: snap.payload
+      });
+      savePrunedRecords(records);
+      showToast(`已為「${nameInputVal}」儲存 ${snap.moduleLabel} 紀錄`, '💾');
+    }
+
+    function onHistorySearchInput() {
+      loadPatientMetaToUI(getActiveTargetPatientName());
+      renderHistoryList();
+    }
+
+    function clearSearchInput() {
+      const input = document.getElementById('history-search-input');
+      if (input) {
+        input.value = '';
+        onHistorySearchInput();
+      }
+    }
+
+    function selectSearchName(name) {
+      const input = document.getElementById('history-search-input');
+      if (input) {
+        input.value = name;
+        syncPatientName(name, 'search');
+        onHistorySearchInput();
+      }
+    }
+
+    function confirmDeleteHistoryRecord(id, labelText) {
+      openDeleteModal(
+        '刪除這筆紀錄？',
+        `確定刪除「${labelText}」嗎？刪除後無法復原。`,
+        () => {
+          const records = getPrunedRecords().filter(r => r.id !== id);
+          savePrunedRecords(records);
+          renderHistoryList();
+          showToast('已刪除該筆紀錄', '🗑️');
+        }
+      );
+    }
+
+    function confirmClearAllHistory() {
+      openDeleteModal(
+        '全部清空近 7 天紀錄？',
+        '這會刪除所有已儲存的 7 天內計算紀錄，確定要全部清空嗎？',
+        () => {
+          localStorage.removeItem(STORAGE_KEY);
+          updateHeader7dBadge();
+          renderHistoryList();
+          showToast('已清空所有近 7 天紀錄', '🗑️');
+        }
+      );
+    }
+
+    function loadRecordToCalculator(id) {
+      const rec = getPrunedRecords().find(r => r.id === id);
+      if (!rec || !rec.payload) return;
+      syncPatientName(rec.name, 'history');
+
+      if (rec.module === 'meds') {
+        const p = rec.payload;
+        if (p.sub === 'drip') {
+          switchSubMeds('drip');
+          document.getElementById('drip-vol').value = p.vol || '';
+          document.getElementById('drip-hr').value = p.hr || '';
+          document.getElementById('drip-min').value = p.min || '';
+          const radio = document.querySelector(`input[name="drip-factor"][value="${p.factor || 20}"]`);
+          if (radio) radio.checked = true;
+          calcDrip();
+        } else {
+          switchSubMeds('dose');
+          document.getElementById('dose-desired').value = p.desired || '';
+          document.getElementById('dose-desired-unit').value = p.desiredUnit || 'mg';
+          document.getElementById('dose-onhand').value = p.onhand || '';
+          document.getElementById('dose-onhand-unit').value = p.onhandUnit || 'g';
+          document.getElementById('dose-qty').value = p.qty || '1';
+          document.getElementById('dose-form-unit').value = p.formUnit || 'mL';
+          calcDose();
+        }
+        switchTab('meds');
+      } else if (rec.module === 'burn') {
+        const p = rec.payload;
+        selectedBurnRegions = new Set(Array.isArray(p.regions) ? p.regions : []);
+        document.getElementById('burn-extra-palm').value = p.palm || 0;
+        document.getElementById('burn-weight').value = p.weight || '';
+        document.getElementById('burn-elapsed-hr').value = p.elapsed || 0;
+        updateBurnUI();
+        if (p.tbsa !== undefined && selectedBurnRegions.size === 0 && (parseFloat(p.palm) || 0) === 0) {
+          document.getElementById('burn-total-tbsa').value = p.tbsa;
+          onManualTbsaInput();
+        }
+        switchTab('burn');
+      } else if (rec.module === 'io') {
+        const p = rec.payload;
+        document.getElementById('in-oral').value = p.inOral || '';
+        document.getElementById('in-ng').value = p.inNg || '';
+        document.getElementById('in-ivf').value = p.inIvf || '';
+        document.getElementById('in-meds').value = p.inMeds || '';
+        document.getElementById('in-blood').value = p.inBlood || '';
+        document.getElementById('out-urine').value = p.outUrine || '';
+        document.getElementById('out-drain').value = p.outDrain || '';
+        document.getElementById('out-vomit').value = p.outVomit || '';
+        document.getElementById('out-blood').value = p.outBlood || '';
+        calcIoBalance();
+
+        document.getElementById('uo-group').value = p.uoGroup || 'adult';
+        document.getElementById('uo-vol').value = p.uoVol || '';
+        document.getElementById('uo-weight').value = p.uoWeight || '';
+        document.getElementById('uo-hr').value = p.uoHr || '8';
+        calcUrineOutput();
+        switchTab('io');
+      } else if (rec.module === 'bmi') {
+        const p = rec.payload;
+        document.getElementById('bmi-height').value = p.height || '';
+        document.getElementById('bmi-weight').value = p.weight || '';
+        document.getElementById('bmi-stress').value = p.stress || '25-30|0.8-1.0';
+        calcBmi();
+        switchTab('bmi');
+      }
+      showToast(`已載入「${rec.name}」的紀錄`, '↩️');
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function renderHistoryList() {
+      const records = getPrunedRecords();
+      const allMeta = getAllPatientMeta();
+      const searchInput = document.getElementById('history-search-input');
+      const rawQuery = (searchInput ? searchInput.value : '').trim();
+      const query = rawQuery.toLowerCase();
+
+      const metaNames = Object.keys(allMeta).filter(k => {
+        const m = allMeta[k];
+        return m && (m.orderNote || m.memo || (Array.isArray(m.todos) && m.todos.length > 0));
+      });
+      const uniqueNames = Array.from(new Set([
+        ...records.map(r => r.name).filter(Boolean),
+        ...metaNames
+      ]));
+
+      const chipsContainer = document.getElementById('history-name-chips');
+      if (chipsContainer) {
+        if (uniqueNames.length === 0) {
+          chipsContainer.innerHTML = '<span class="text-[11px] text-slate-400">尚無已存姓名的近 7 天紀錄或備忘錄</span>';
+        } else {
+          chipsContainer.innerHTML = uniqueNames.map(name => {
+            const active = query && name.toLowerCase().includes(query);
+            return `<button type="button" onclick="selectSearchName('${escapeHtml(name.replace(/'/g, "\\'"))}')"
+              class="px-2.5 py-1 rounded-full text-[11px] font-bold border transition ${
+                active
+                  ? 'bg-medblue-600 text-white border-medblue-600'
+                  : 'bg-slate-100 text-slate-700 border-slate-200 active:bg-medblue-100'
+              }">${escapeHtml(name)}</button>`;
+          }).join('');
+        }
+      }
+
+      const filtered = query
+        ? records.filter(r => r.name.toLowerCase().includes(query))
+        : records;
+
+      const summaryEl = document.getElementById('history-result-summary');
+      if (summaryEl) {
+        summaryEl.textContent = rawQuery
+          ? `「${rawQuery}」近 7 天共 ${filtered.length} 筆計算紀錄`
+          : `近 7 天共 ${filtered.length} 筆計算紀錄`;
+      }
+
+      const listContainer = document.getElementById('history-list-container');
+      if (!listContainer) return;
+
+      let matchedMemoBanner = '';
+      if (query) {
+        const matchingNames = uniqueNames.filter(n => n.toLowerCase().includes(query));
+        if (matchingNames.length > 0) {
+          matchedMemoBanner = matchingNames.map(n => {
+            const info = getPatientEntry(n);
+            const hasContent = info.orderNote || info.memo || (info.todos && info.todos.length > 0);
+            const todoHtml = (info.todos && info.todos.length > 0)
+              ? `<div class="mt-1.5 space-y-1">${info.todos.map(t => `<div class="text-[11px] ${t.done ? 'line-through text-slate-400' : 'text-slate-700'} font-semibold">${t.done ? '☑' : '☐'} ${escapeHtml(t.text)}</div>`).join('')}</div>`
+              : '';
+            return `
+              <div class="bg-medblue-50/80 border-2 border-medblue-200 p-3.5 rounded-2xl space-y-1.5">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-1.5">
+                    <span class="px-2 py-0.5 rounded-md bg-medblue-700 text-white text-xs font-black">${escapeHtml(n)}</span>
+                    <span class="text-[11px] font-extrabold text-medblue-900">備忘錄與待辦</span>
+                  </div>
+                  <span class="px-2 py-0.5 rounded bg-amber-100 text-amber-900 text-[10px] font-extrabold">注記以醫囑為主</span>
+                </div>
+                ${hasContent ? `
+                  ${info.orderNote ? `<div class="text-xs font-extrabold text-slate-800 bg-white/80 px-2.5 py-1.5 rounded-lg border border-amber-200">醫囑注記：${escapeHtml(info.orderNote)}</div>` : ''}
+                  ${info.memo ? `<div class="text-xs font-semibold text-slate-700 whitespace-pre-line bg-white/80 px-2.5 py-1.5 rounded-lg border border-medblue-100">${escapeHtml(info.memo)}</div>` : ''}
+                  ${todoHtml}
+                ` : `<div class="text-[11px] text-slate-500">此姓名尚無備忘錄或待辦內容。</div>`}
+              </div>`;
+          }).join('');
+        }
+      }
+
+      if (filtered.length === 0) {
+        listContainer.innerHTML = matchedMemoBanner + `
+          <div class="bg-white p-6 rounded-2xl border border-slate-200/90 text-center space-y-1.5">
+            <div class="text-2xl">🗂️</div>
+            <div class="text-xs font-extrabold text-slate-700">${rawQuery ? '找不到符合該姓名的近 7 天計算紀錄' : '目前沒有近 7 天的計算紀錄'}</div>
+            <div class="text-[11px] text-slate-400">在任一計算模組按「💾 存紀錄」即可留存時間與數值</div>
+          </div>`;
+        return;
+      }
+
+      listContainer.innerHTML = matchedMemoBanner + filtered.map(rec => {
+        const pEntry = getPatientEntry(rec.name);
+        const hasMemoOrOrder = Boolean(pEntry.orderNote || pEntry.memo);
+        return `
+          <div class="bg-white p-3.5 rounded-2xl shadow-sm border border-slate-200/90 space-y-2">
+            <div class="flex items-center justify-between gap-2 border-b border-slate-100 pb-2">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <span class="px-2 py-0.5 rounded-md bg-medblue-100 text-medblue-800 text-xs font-black truncate">${escapeHtml(rec.name)}</span>
+                <span class="px-2 py-0.5 rounded-md bg-medteal-50 text-medteal-700 border border-medteal-200 text-[10px] font-extrabold flex-shrink-0">${escapeHtml(rec.moduleLabel)}</span>
+              </div>
+              <span class="text-[10px] font-semibold text-slate-400 flex-shrink-0">${escapeHtml(rec.timeText)}</span>
+            </div>
+            <p class="text-xs font-bold text-slate-800 leading-relaxed">${escapeHtml(rec.summary)}</p>
+            ${hasMemoOrOrder ? `
+              <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-2.5 space-y-1 text-[11px]">
+                <div class="flex items-center justify-between">
+                  <span class="font-extrabold text-slate-600">📝 病人備忘錄</span>
+                  <span class="text-[10px] font-extrabold text-amber-800 bg-amber-100 px-1.5 py-0.5 rounded">注記以醫囑為主</span>
+                </div>
+                ${pEntry.orderNote ? `<div class="font-extrabold text-slate-800">醫囑注記：${escapeHtml(pEntry.orderNote)}</div>` : ''}
+                ${pEntry.memo ? `<div class="font-semibold text-slate-600 whitespace-pre-line">${escapeHtml(pEntry.memo)}</div>` : ''}
+              </div>
+            ` : ''}
+            <div class="flex items-center justify-end gap-2 pt-1">
+              <button type="button" onclick="loadRecordToCalculator('${rec.id}')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-medblue-50 text-medblue-700 border border-medblue-200 active:scale-95 transition">
+                ↩️ 帶入計算機
+              </button>
+              <button type="button" onclick="confirmDeleteHistoryRecord('${rec.id}', '${escapeHtml(`${rec.name} - ${rec.moduleLabel}`.replace(/'/g, "\\'"))}')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-rose-50 text-rose-600 border border-rose-200 active:scale-95 transition">
+                刪除
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function enterApp(tabName = 'meds') {
+      const coverName = (document.getElementById('cover-patient-name')?.value || '').trim();
+      if (coverName) {
+        syncPatientName(coverName, 'cover');
+      }
+      const cover = document.getElementById('cover-screen');
+      if (cover) {
+        cover.classList.add('opacity-0', 'pointer-events-none');
+        setTimeout(() => {
+          cover.classList.add('hidden');
+        }, 280);
+      }
+      if (tabName) {
+        switchTab(tabName);
+      }
+    }
+
+    function showCover() {
+      stopDripMetronome();
+      const cover = document.getElementById('cover-screen');
+      if (cover) {
+        const input = document.getElementById('cover-patient-name');
+        if (input && currentPatientName) input.value = currentPatientName;
+        cover.classList.remove('hidden');
+        requestAnimationFrame(() => {
+          cover.classList.remove('opacity-0', 'pointer-events-none');
+        });
+      }
+    }
+
+    // ==========================================
+    // 1. 全域導覽、Toast 與一鍵複製摘要
+    // ==========================================
+    function switchTab(tabName) {
+      if (tabName !== 'meds') {
+        stopDripMetronome();
+      }
+      if (['meds', 'burn', 'io', 'bmi'].includes(tabName)) {
+        lastActiveCalcModule = tabName;
+      }
+      if (tabName === 'history') {
+        const searchInput = document.getElementById('history-search-input');
+        if (searchInput && currentPatientName && !searchInput.value.trim()) {
+          searchInput.value = currentPatientName;
+        }
+        loadPatientMetaToUI(getActiveTargetPatientName());
+        renderHistoryList();
+      }
+      document.querySelectorAll('.module-panel').forEach(el => {
+        el.classList.add('hidden');
+      });
+      document.querySelectorAll('.nav-tab').forEach(btn => {
+        btn.classList.remove('bg-medblue-50', 'text-medblue-700', 'font-extrabold');
+        btn.classList.add('text-slate-500', 'hover:text-slate-800', 'font-semibold');
+      });
+
+      const activePanel = document.getElementById(`panel-${tabName}`);
+      const activeTab = document.getElementById(`tab-${tabName}`);
+      if (activePanel) activePanel.classList.remove('hidden');
+      if (activeTab) {
+        activeTab.classList.remove('text-slate-500', 'hover:text-slate-800', 'font-semibold');
+        activeTab.classList.add('bg-medblue-50', 'text-medblue-700', 'font-extrabold');
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    let toastTimeout;
+    function showToast(msg, icon = '✅') {
+      const toast = document.getElementById('toast');
+      document.getElementById('toast-msg').textContent = msg;
+      document.getElementById('toast-icon').textContent = icon;
+      toast.classList.remove('-translate-y-28', 'opacity-0');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        toast.classList.add('-translate-y-28', 'opacity-0');
+      }, 2500);
+    }
+
+    function copyModuleSummary(mod) {
+      const snap = buildSnapshotData(mod);
+      const namePrefix = currentPatientName ? `[${currentPatientName}] ` : '';
+      const text = snap ? `${namePrefix}【${snap.moduleLabel}】${snap.summary}` : '';
+      if (text && navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => {
+          showToast('已複製臨床摘要到剪貼簿', '📋');
+        }).catch(() => {
+          showToast('無法自動複製，請手動選取', '⚠️');
+        });
+      } else {
+        showToast('此環境不支援剪貼簿 API', '⚠️');
+      }
+    }
+
+    // ==========================================
+    // 2. 模組一：【給藥與點滴計算】（1 秒幾滴為主）
+    // ==========================================
+    let dripTimer = null;
+    let currentDropsPerSec = null;
+
+    function stopDripMetronome() {
+      if (dripTimer) {
+        clearInterval(dripTimer);
+        dripTimer = null;
+      }
+      const btn = document.getElementById('btn-drip-metronome');
+      if (btn) {
+        btn.textContent = '▶ 1秒節拍';
+        btn.className = 'px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-medteal-400/25 hover:bg-medteal-400/40 border border-medteal-300/50 text-medteal-100 active:scale-95 transition';
+      }
+    }
+
+    function toggleDripMetronome() {
+      if (dripTimer) {
+        stopDripMetronome();
+        showToast('已停止滴速節拍提示', '⏸️');
+        return;
+      }
+      if (!currentDropsPerSec || currentDropsPerSec <= 0) {
+        showToast('請先輸入輸液量與時間算出滴速', '⚠️');
+        return;
+      }
+      const btn = document.getElementById('btn-drip-metronome');
+      const box = document.getElementById('drip-beat-box');
+      btn.textContent = '⏹ 停止節拍';
+      btn.className = 'px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-amber-400 text-slate-950 border border-amber-300 active:scale-95 transition';
+
+      const triggerBeat = () => {
+        if (!box) return;
+        box.classList.remove('drop-beat-active');
+        void box.offsetWidth;
+        box.classList.add('drop-beat-active');
+      };
+
+      triggerBeat();
+      dripTimer = setInterval(triggerBeat, 1000);
+      showToast(`每秒閃爍提示（1 秒約 ${currentDropsPerSec} 滴）`, '⚡');
+    }
+
+    function switchSubMeds(subName) {
+      if (subName !== 'drip') stopDripMetronome();
+      document.querySelectorAll('.med-subpanel').forEach(el => el.classList.add('hidden'));
+      document.querySelectorAll('.med-subtab').forEach(btn => {
+        btn.classList.remove('bg-white', 'text-medblue-700', 'font-extrabold', 'shadow-sm');
+        btn.classList.add('text-slate-600', 'font-semibold');
+      });
+      const activeSub = document.getElementById(`subpanel-${subName}`);
+      const activeBtn = document.getElementById(`subtab-${subName}`);
+      if (activeSub) activeSub.classList.remove('hidden');
+      if (activeBtn) {
+        activeBtn.classList.remove('text-slate-600', 'font-semibold');
+        activeBtn.classList.add('bg-white', 'text-medblue-700', 'font-extrabold', 'shadow-sm');
+      }
+    }
+
+    function setDripVol(vol) {
+      document.getElementById('drip-vol').value = vol;
+      calcDrip();
+    }
+
+    function formatDropsPerSec(rawDropsPerSec) {
+      if (rawDropsPerSec >= 10) return String(Math.round(rawDropsPerSec));
+      if (rawDropsPerSec >= 1) return parseFloat(rawDropsPerSec.toFixed(1)).toString();
+      return parseFloat(rawDropsPerSec.toFixed(2)).toString();
+    }
+
+    function calcDrip() {
+      stopDripMetronome();
+      const vol = parseFloat(document.getElementById('drip-vol').value) || 0;
+      const hr = parseFloat(document.getElementById('drip-hr').value) || 0;
+      const min = parseFloat(document.getElementById('drip-min').value) || 0;
+      const factorEl = document.querySelector('input[name="drip-factor"]:checked');
+      const factor = factorEl ? parseFloat(factorEl.value) : 20;
+
+      const totalMinutes = (hr * 60) + min;
+      const mainEl = document.getElementById('res-drip-drops-per-sec');
+      const exactEl = document.getElementById('res-drip-exact-sec');
+      const hintEl = document.getElementById('res-drip-sec-hint');
+
+      if (vol <= 0 || totalMinutes <= 0) {
+        currentDropsPerSec = null;
+        mainEl.textContent = '--';
+        exactEl.textContent = '0.00';
+        document.getElementById('res-drip-gtt').textContent = '0';
+        document.getElementById('res-drip-mlhr').textContent = '0';
+        if (hintEl) {
+          hintEl.innerHTML = `<span>每秒平均滴速：</span><span class="font-extrabold text-white text-sm bg-medteal-600/50 px-2.5 py-0.5 rounded-lg"><span id="res-drip-exact-sec" class="text-medteal-200">0.00</span> 滴/秒</span>`;
+        }
+        return;
+      }
+
+      const rawGttPerMin = (vol * factor) / totalMinutes;
+      const rawMlPerHr = vol / (totalMinutes / 60);
+      const rawDropsPerSec = rawGttPerMin / 60;
+
+      const gttPerMin = Math.round(rawGttPerMin);
+      const mlPerHr = Math.round(rawMlPerHr);
+      const displayDropsPerSec = formatDropsPerSec(rawDropsPerSec);
+
+      currentDropsPerSec = displayDropsPerSec;
+      mainEl.textContent = displayDropsPerSec;
+      document.getElementById('res-drip-gtt').textContent = gttPerMin;
+      document.getElementById('res-drip-mlhr').textContent = mlPerHr;
+
+      if (hintEl) {
+        const extraNote = rawDropsPerSec < 1
+          ? `約每 ${Math.max(1, Math.round(60 / rawGttPerMin))} 秒 1 滴`
+          : `10 秒約 ${(rawDropsPerSec * 10).toFixed(1)} 滴`;
+        hintEl.innerHTML = `
+          <span>精準：${rawDropsPerSec.toFixed(2)} 滴/秒</span>
+          <span class="font-extrabold text-white text-xs bg-medteal-600/60 px-2.5 py-0.5 rounded-lg">${extraNote}</span>
+        `;
+      }
+    }
+
+    function calcDose() {
+      const desired = parseFloat(document.getElementById('dose-desired').value) || 0;
+      const desiredUnit = document.getElementById('dose-desired-unit').value;
+      const onhand = parseFloat(document.getElementById('dose-onhand').value) || 0;
+      const onhandUnit = document.getElementById('dose-onhand-unit').value;
+      const qty = parseFloat(document.getElementById('dose-qty').value) || 1;
+      const formUnit = document.getElementById('dose-form-unit').value;
+
+      const warningEl = document.getElementById('dose-unit-warning');
+      const resValEl = document.getElementById('res-dose-val');
+      const resUnitEl = document.getElementById('res-dose-unit');
+      const convEl = document.getElementById('res-dose-conversion');
+
+      resUnitEl.textContent = formUnit;
+
+      const isDesiredU = desiredUnit === 'U';
+      const isOnhandU = onhandUnit === 'U';
+
+      if (isDesiredU !== isOnhandU) {
+        warningEl.classList.remove('hidden');
+        resValEl.textContent = '--';
+        convEl.textContent = '單位不相容，請重新確認單位。';
+        return;
+      } else {
+        warningEl.classList.add('hidden');
+      }
+
+      if (desired <= 0 || onhand <= 0 || qty <= 0) {
+        resValEl.textContent = '0';
+        convEl.textContent = '換算明細：等待輸入醫囑與手邊藥物含量...';
+        return;
+      }
+
+      const toMcg = { g: 1000000, mg: 1000, mcg: 1, U: 1 };
+      const normDesired = desired * toMcg[desiredUnit];
+      const normOnhand = onhand * toMcg[onhandUnit];
+
+      const result = (normDesired / normOnhand) * qty;
+      const formattedResult = Number.isInteger(result) ? result : parseFloat(result.toFixed(2));
+
+      resValEl.textContent = formattedResult;
+      convEl.textContent = `換算明細：(${desired} ${desiredUnit} ÷ ${onhand} ${onhandUnit}) × ${qty} ${formUnit} = ${formattedResult} ${formUnit}`;
+    }
+
+    function fillMedsExample() {
+      const isDripVisible = !document.getElementById('subpanel-drip').classList.contains('hidden');
+      if (isDripVisible) {
+        document.getElementById('drip-vol').value = 500;
+        document.getElementById('drip-hr').value = 2;
+        document.getElementById('drip-min').value = 0;
+        document.querySelector('input[name="drip-factor"][value="20"]').checked = true;
+        calcDrip();
+        showToast('已帶入點滴範例：500 mL / 2 hr (20 gtt/mL)', '💧');
+      } else {
+        document.getElementById('dose-desired').value = 250;
+        document.getElementById('dose-desired-unit').value = 'mg';
+        document.getElementById('dose-onhand').value = 1;
+        document.getElementById('dose-onhand-unit').value = 'g';
+        document.getElementById('dose-qty').value = 4;
+        document.getElementById('dose-form-unit').value = 'mL';
+        calcDose();
+        showToast('已帶入針劑範例：醫囑 250 mg，手邊 1 g / 4 mL', '💊');
+      }
+    }
+
+    function resetMeds() {
+      stopDripMetronome();
+      document.getElementById('drip-vol').value = '';
+      document.getElementById('drip-hr').value = '';
+      document.getElementById('drip-min').value = '';
+      calcDrip();
+
+      document.getElementById('dose-desired').value = '';
+      document.getElementById('dose-onhand').value = '';
+      document.getElementById('dose-qty').value = '1';
+      calcDose();
+      showToast('已清除給藥與點滴數值', '🔄');
+    }
+
+    // ==========================================
+    // 3. 模組二：【燒燙傷面積 & Parkland 復甦】
+    // ==========================================
+    const BURN_REGIONS = {
+      ant_head_neck:   { label: '頭頸部 (前)', pct: 4.5,  side: 'anterior', group: 'head_perineum' },
+      ant_chest:       { label: '上胸 (前)',   pct: 9,    side: 'anterior', group: 'ant_trunk' },
+      ant_abd:         { label: '下腹 (前)',   pct: 9,    side: 'anterior', group: 'ant_trunk' },
+      ant_r_upper_arm: { label: '右上臂 (前)', pct: 2.25, side: 'anterior', group: 'ant_r_arm' },
+      ant_r_forearm:   { label: '右前臂手 (前)', pct: 2.25, side: 'anterior', group: 'ant_r_arm' },
+      ant_l_upper_arm: { label: '左上臂 (前)', pct: 2.25, side: 'anterior', group: 'ant_l_arm' },
+      ant_l_forearm:   { label: '左前臂手 (前)', pct: 2.25, side: 'anterior', group: 'ant_l_arm' },
+      perineum:        { label: '會陰生殖器',  pct: 1,    side: 'anterior', group: 'head_perineum' },
+      ant_r_thigh:     { label: '右大腿 (前)', pct: 4.5,  side: 'anterior', group: 'ant_r_leg' },
+      ant_r_lower_leg: { label: '右小腿足 (前)', pct: 4.5, side: 'anterior', group: 'ant_r_leg' },
+      ant_l_thigh:     { label: '左大腿 (前)', pct: 4.5,  side: 'anterior', group: 'ant_l_leg' },
+      ant_l_lower_leg: { label: '左小腿足 (前)', pct: 4.5, side: 'anterior', group: 'ant_l_leg' },
+      post_head_neck:   { label: '頭頸部 (後)', pct: 4.5,  side: 'posterior', group: 'post_head' },
+      post_upper_back:  { label: '上背 (後)',   pct: 9,    side: 'posterior', group: 'post_trunk' },
+      post_lower_back:  { label: '下背腰臀 (後)', pct: 9,  side: 'posterior', group: 'post_trunk' },
+      post_l_upper_arm: { label: '左上臂 (後)', pct: 2.25, side: 'posterior', group: 'post_l_arm' },
+      post_l_forearm:   { label: '左前臂手 (後)', pct: 2.25, side: 'posterior', group: 'post_l_arm' },
+      post_r_upper_arm: { label: '右上臂 (後)', pct: 2.25, side: 'posterior', group: 'post_r_arm' },
+      post_r_forearm:   { label: '右前臂手 (後)', pct: 2.25, side: 'posterior', group: 'post_r_arm' },
+      post_l_thigh:     { label: '左大腿 (後)', pct: 4.5,  side: 'posterior', group: 'post_l_leg' },
+      post_l_lower_leg: { label: '左小腿足 (後)', pct: 4.5, side: 'posterior', group: 'post_l_leg' },
+      post_r_thigh:     { label: '右大腿 (後)', pct: 4.5,  side: 'posterior', group: 'post_r_leg' },
+      post_r_lower_leg: { label: '右小腿足 (後)', pct: 4.5, side: 'posterior', group: 'post_r_leg' }
+    };
+
+    const BURN_GROUPS = {
+      ant_trunk:  ['ant_chest', 'ant_abd'],
+      ant_r_arm:  ['ant_r_upper_arm', 'ant_r_forearm'],
+      ant_l_arm:  ['ant_l_upper_arm', 'ant_l_forearm'],
+      ant_r_leg:  ['ant_r_thigh', 'ant_r_lower_leg'],
+      ant_l_leg:  ['ant_l_thigh', 'ant_l_lower_leg'],
+      post_trunk: ['post_upper_back', 'post_lower_back'],
+      post_l_arm: ['post_l_upper_arm', 'post_l_forearm'],
+      post_r_arm: ['post_r_upper_arm', 'post_r_forearm'],
+      post_l_leg: ['post_l_thigh', 'post_l_lower_leg'],
+      post_r_leg: ['post_r_thigh', 'post_r_lower_leg']
+    };
+
+    const LIST_SECTIONS = {
+      anterior: [
+        { title: '頭頸與會陰', keys: ['ant_head_neck', 'perineum'] },
+        { title: '軀幹前側 (共 18%)', groupKey: 'ant_trunk', keys: ['ant_chest', 'ant_abd'] },
+        { title: '右上肢前面 (共 4.5%)', groupKey: 'ant_r_arm', keys: ['ant_r_upper_arm', 'ant_r_forearm'] },
+        { title: '左上肢前面 (共 4.5%)', groupKey: 'ant_l_arm', keys: ['ant_l_upper_arm', 'ant_l_forearm'] },
+        { title: '右下肢前面 (共 9%)', groupKey: 'ant_r_leg', keys: ['ant_r_thigh', 'ant_r_lower_leg'] },
+        { title: '左下肢前面 (共 9%)', groupKey: 'ant_l_leg', keys: ['ant_l_thigh', 'ant_l_lower_leg'] }
+      ],
+      posterior: [
+        { title: '頭頸部後面', keys: ['post_head_neck'] },
+        { title: '軀幹後側 (共 18%)', groupKey: 'post_trunk', keys: ['post_upper_back', 'post_lower_back'] },
+        { title: '左上肢後面 (共 4.5%)', groupKey: 'post_l_arm', keys: ['post_l_upper_arm', 'post_l_forearm'] },
+        { title: '右上肢後面 (共 4.5%)', groupKey: 'post_r_arm', keys: ['post_r_upper_arm', 'post_r_forearm'] },
+        { title: '左下肢後面 (共 9%)', groupKey: 'post_l_leg', keys: ['post_l_thigh', 'post_l_lower_leg'] },
+        { title: '右下肢後面 (共 9%)', groupKey: 'post_r_leg', keys: ['post_r_thigh', 'post_r_lower_leg'] }
+      ]
+    };
+
+    let selectedBurnRegions = new Set();
+
+    function initBurnListUI() {
+      ['anterior', 'posterior'].forEach(side => {
+        const container = document.getElementById(`burn-${side}-container`);
+        if (!container) return;
+        container.innerHTML = '';
+
+        LIST_SECTIONS[side].forEach(sec => {
+          const card = document.createElement('div');
+          card.className = 'bg-slate-50/90 p-2.5 rounded-xl border border-slate-200/80 space-y-2';
+
+          const header = document.createElement('div');
+          header.className = 'flex items-center justify-between';
+          header.innerHTML = `<span class="text-xs font-extrabold text-slate-700">${sec.title}</span>`;
+
+          if (sec.groupKey) {
+            const grpBtn = document.createElement('button');
+            grpBtn.type = 'button';
+            grpBtn.id = `list-grp-${sec.groupKey}`;
+            grpBtn.className = 'text-[10px] font-bold px-2 py-0.5 rounded-md border border-slate-300 bg-white text-slate-600 transition';
+            grpBtn.textContent = '整區全選';
+            grpBtn.onclick = () => toggleBurnGroup(sec.groupKey);
+            header.appendChild(grpBtn);
+          }
+
+          const grid = document.createElement('div');
+          grid.className = 'grid grid-cols-2 gap-1.5';
+
+          sec.keys.forEach(key => {
+            const info = BURN_REGIONS[key];
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.id = `list-part-${key}`;
+            btn.onclick = () => toggleBurnRegion(key);
+            btn.className = 'p-2.5 rounded-xl border border-slate-200 bg-white text-left transition flex items-center justify-between';
+            btn.innerHTML = `
+              <span class="text-xs font-bold text-slate-700">${info.label}</span>
+              <span class="text-xs font-black text-slate-500">${info.pct}%</span>
+            `;
+            grid.appendChild(btn);
+          });
+
+          card.appendChild(header);
+          card.appendChild(grid);
+          container.appendChild(card);
+        });
+      });
+    }
+
+    function switchBurnMode(mode) {
+      const svgCont = document.getElementById('burn-svg-mode-container');
+      const listCont = document.getElementById('burn-list-mode-container');
+      const btnSvg = document.getElementById('btn-mode-svg');
+      const btnList = document.getElementById('btn-mode-list');
+
+      if (mode === 'svg') {
+        svgCont.classList.remove('hidden');
+        listCont.classList.add('hidden');
+        btnSvg.className = 'px-3 py-1.5 rounded-lg text-xs font-extrabold bg-medblue-600 text-white shadow-sm transition flex items-center gap-1';
+        btnList.className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 transition flex items-center gap-1';
+      } else {
+        svgCont.classList.add('hidden');
+        listCont.classList.remove('hidden');
+        btnList.className = 'px-3 py-1.5 rounded-lg text-xs font-extrabold bg-medblue-600 text-white shadow-sm transition flex items-center gap-1';
+        btnSvg.className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 transition flex items-center gap-1';
+      }
+    }
+
+    function switchSvgSideMobile(side) {
+      const cardAnt = document.getElementById('svg-card-anterior');
+      const cardPost = document.getElementById('svg-card-posterior');
+      const btnAnt = document.getElementById('svg-mob-btn-anterior');
+      const btnPost = document.getElementById('svg-mob-btn-posterior');
+
+      if (side === 'anterior') {
+        cardAnt.classList.remove('hidden');
+        cardAnt.classList.add('flex');
+        cardPost.classList.add('hidden');
+        cardPost.classList.remove('flex');
+        btnAnt.className = 'py-2.5 px-2 rounded-xl text-xs font-extrabold bg-white text-medblue-700 shadow-sm transition';
+        btnPost.className = 'py-2.5 px-2 rounded-xl text-xs font-bold text-slate-600 transition';
+      } else {
+        cardAnt.classList.add('hidden');
+        cardAnt.classList.remove('flex');
+        cardPost.classList.remove('hidden');
+        cardPost.classList.add('flex');
+        btnPost.className = 'py-2.5 px-2 rounded-xl text-xs font-extrabold bg-white text-medteal-700 shadow-sm transition';
+        btnAnt.className = 'py-2.5 px-2 rounded-xl text-xs font-bold text-slate-600 transition';
+      }
+    }
+
+    function switchBurnSideMobile(side) {
+      const colAnt = document.getElementById('burn-col-anterior');
+      const colPost = document.getElementById('burn-col-posterior');
+      const btnAnt = document.getElementById('mob-btn-anterior');
+      const btnPost = document.getElementById('mob-btn-posterior');
+
+      if (side === 'anterior') {
+        colAnt.classList.remove('hidden');
+        colPost.classList.add('hidden');
+        btnAnt.className = 'py-2.5 px-2 rounded-xl text-xs font-extrabold bg-white text-medblue-700 shadow-sm transition';
+        btnPost.className = 'py-2.5 px-2 rounded-xl text-xs font-bold text-slate-600 transition';
+      } else {
+        colAnt.classList.add('hidden');
+        colPost.classList.remove('hidden');
+        btnPost.className = 'py-2.5 px-2 rounded-xl text-xs font-extrabold bg-white text-medteal-700 shadow-sm transition';
+        btnAnt.className = 'py-2.5 px-2 rounded-xl text-xs font-bold text-slate-600 transition';
+      }
+    }
+
+    function showSvgTooltip(evt, name, pct) {
+      const tip = document.getElementById('svg-hover-tooltip');
+      if (!tip) return;
+      tip.textContent = `${name}：${pct}%`;
+      tip.classList.remove('hidden');
+      tip.style.left = `${Math.min(window.innerWidth - 180, evt.clientX + 12)}px`;
+      tip.style.top = `${Math.max(12, evt.clientY - 36)}px`;
+    }
+
+    function hideSvgTooltip() {
+      const tip = document.getElementById('svg-hover-tooltip');
+      if (tip) tip.classList.add('hidden');
+    }
+
+    function toggleBurnRegion(key) {
+      if (selectedBurnRegions.has(key)) {
+        selectedBurnRegions.delete(key);
+      } else {
+        selectedBurnRegions.add(key);
+      }
+      updateBurnUI();
+    }
+
+    function toggleBurnGroup(groupKey) {
+      const keys = BURN_GROUPS[groupKey];
+      if (!keys) return;
+      const allSelected = keys.every(k => selectedBurnRegions.has(k));
+      if (allSelected) {
+        keys.forEach(k => selectedBurnRegions.delete(k));
+      } else {
+        keys.forEach(k => selectedBurnRegions.add(k));
+      }
+      updateBurnUI();
+    }
+
+    function updateBurnUI() {
+      Object.keys(BURN_REGIONS).forEach(key => {
+        const isSelected = selectedBurnRegions.has(key);
+        const svgShape = document.getElementById(`svg-part-${key}`);
+        const svgTxt = document.getElementById(`svg-txt-${key}`);
+        const svgSub = document.getElementById(`svg-sub-${key}`);
+        const listBtn = document.getElementById(`list-part-${key}`);
+
+        if (svgShape) {
+          svgShape.setAttribute('fill', isSelected ? '#f97316' : '#f1f5f9');
+          svgShape.setAttribute('stroke', isSelected ? '#c2410c' : '#64748b');
+          svgShape.setAttribute('stroke-width', isSelected ? '2.2' : '1.6');
+        }
+        if (svgTxt) {
+          svgTxt.classList.toggle('fill-white', isSelected);
+          svgTxt.classList.toggle('fill-slate-700', !isSelected);
+        }
+        if (svgSub) {
+          svgSub.classList.toggle('fill-amber-100', isSelected);
+          svgSub.classList.toggle('fill-slate-600', !isSelected);
+        }
+        if (listBtn) {
+          if (isSelected) {
+            listBtn.className = 'p-2.5 rounded-xl border-2 border-orange-500 bg-orange-500 text-white text-left transition flex items-center justify-between shadow-sm';
+            listBtn.children[0].className = 'text-xs font-extrabold text-white';
+            listBtn.children[1].className = 'text-xs font-black text-amber-100';
+          } else {
+            listBtn.className = 'p-2.5 rounded-xl border border-slate-200 bg-white text-left transition flex items-center justify-between';
+            listBtn.children[0].className = 'text-xs font-bold text-slate-700';
+            listBtn.children[1].className = 'text-xs font-black text-slate-500';
+          }
+        }
+      });
+
+      Object.keys(BURN_GROUPS).forEach(groupKey => {
+        const keys = BURN_GROUPS[groupKey];
+        const allSelected = keys.every(k => selectedBurnRegions.has(k));
+        const svgGrpBtn = document.getElementById(`svg-grp-${groupKey}`);
+        const listGrpBtn = document.getElementById(`list-grp-${groupKey}`);
+
+        if (svgGrpBtn) {
+          svgGrpBtn.className = allSelected
+            ? 'px-2.5 py-1.5 text-[11px] font-extrabold rounded-lg border border-orange-600 bg-orange-500 text-white shadow-sm transition'
+            : 'px-2.5 py-1.5 text-[11px] font-bold rounded-lg border border-slate-300 bg-slate-50 text-slate-700 active:bg-medblue-50 transition';
+        }
+        if (listGrpBtn) {
+          listGrpBtn.className = allSelected
+            ? 'text-[10px] font-extrabold px-2 py-0.5 rounded-md border border-orange-600 bg-orange-500 text-white transition'
+            : 'text-[10px] font-bold px-2 py-0.5 rounded-md border border-slate-300 bg-white text-slate-600 transition';
+        }
+      });
+
+      renderSelectedBurnChips();
+      syncTbsaFromRegions();
+    }
+
+    function renderSelectedBurnChips() {
+      const container = document.getElementById('selected-parts-chips');
+      const countEl = document.getElementById('selected-parts-count');
+      if (!container || !countEl) return;
+
+      countEl.textContent = `${selectedBurnRegions.size} 個部位`;
+      if (selectedBurnRegions.size === 0) {
+        container.innerHTML = '<span class="text-xs text-slate-400">尚未點選任何解剖部位...</span>';
+        return;
+      }
+
+      container.innerHTML = '';
+      selectedBurnRegions.forEach(key => {
+        const info = BURN_REGIONS[key];
+        if (!info) return;
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.onclick = () => toggleBurnRegion(key);
+        chip.className = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-orange-50 border border-orange-300 text-orange-900 text-[11px] font-bold active:scale-95 transition';
+        chip.innerHTML = `<span>${info.label} (${info.pct}%)</span><span class="text-orange-600 font-black ml-0.5">✕</span>`;
+        container.appendChild(chip);
+      });
+    }
+
+    function adjustPalm(delta) {
+      const input = document.getElementById('burn-extra-palm');
+      const current = parseFloat(input.value) || 0;
+      const next = Math.max(-50, Math.min(50, current + delta));
+      input.value = next;
+      syncTbsaFromRegions();
+    }
+
+    function syncTbsaFromRegions() {
+      let antPct = 0;
+      let postPct = 0;
+
+      selectedBurnRegions.forEach(key => {
+        const info = BURN_REGIONS[key];
+        if (!info) return;
+        if (info.side === 'anterior') antPct += info.pct;
+        else postPct += info.pct;
+      });
+
+      const palmPct = parseFloat(document.getElementById('burn-extra-palm').value) || 0;
+      const totalPct = Math.max(0, Math.min(100, antPct + postPct + palmPct));
+
+      document.getElementById('display-ant-pct').textContent = antPct;
+      document.getElementById('display-post-pct').textContent = postPct;
+      document.getElementById('display-total-pct').textContent = totalPct;
+
+      const svgBadgeAnt = document.getElementById('svg-badge-ant-pct');
+      const svgBadgePost = document.getElementById('svg-badge-post-pct');
+      const listBadgeAnt = document.getElementById('badge-ant-pct');
+      const listBadgePost = document.getElementById('badge-post-pct');
+      if (svgBadgeAnt) svgBadgeAnt.textContent = antPct;
+      if (svgBadgePost) svgBadgePost.textContent = postPct;
+      if (listBadgeAnt) listBadgeAnt.textContent = antPct;
+      if (listBadgePost) listBadgePost.textContent = postPct;
+
+      document.getElementById('burn-total-tbsa').value = totalPct;
+      calculateBurn();
+    }
+
+    function onManualTbsaInput() {
+      const manualVal = Math.max(0, Math.min(100, parseFloat(document.getElementById('burn-total-tbsa').value) || 0));
+      document.getElementById('display-total-pct').textContent = manualVal;
+      calculateBurn();
+    }
+
+    function calculateBurn() {
+      const tbsa = parseFloat(document.getElementById('burn-total-tbsa').value) || 0;
+      const weight = parseFloat(document.getElementById('burn-weight').value) || 0;
+      const elapsed = Math.max(0, Math.min(23.5, parseFloat(document.getElementById('burn-elapsed-hr').value) || 0));
+
+      const badge = document.getElementById('burn-indication-badge');
+      const under20Notice = document.getElementById('burn-under20-notice');
+
+      if (tbsa === 0 && weight === 0) {
+        badge.textContent = '待輸入體重與面積';
+        badge.className = 'text-[11px] font-bold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600';
+        under20Notice.classList.add('hidden');
+      } else if (tbsa > 0 && tbsa < 20) {
+        badge.textContent = '面積 < 20% (非大面積復甦)';
+        badge.className = 'text-[11px] font-bold px-2.5 py-1 rounded-full bg-sky-100 text-sky-800';
+        under20Notice.classList.remove('hidden');
+      } else if (tbsa >= 20) {
+        badge.textContent = '啟動 Parkland 復甦 (≥ 20%)';
+        badge.className = 'text-[11px] font-extrabold px-2.5 py-1 rounded-full bg-amber-500 text-white';
+        under20Notice.classList.add('hidden');
+      }
+
+      if (weight > 0) {
+        const minNormal = Math.round(weight * 0.5);
+        const maxNormal = Math.round(weight * 1.0);
+        const minElec = Math.round(weight * 1.0);
+        const maxElec = Math.round(weight * 1.5);
+        document.getElementById('res-burn-target-normal').textContent = `一般熱燒傷：0.5 - 1.0 mL/kg/hr（約 ${minNormal} - ${maxNormal} mL/hr）`;
+        document.getElementById('res-burn-target-elec').textContent = `電燒傷：1.0 - 1.5 mL/kg/hr（約 ${minElec} - ${maxElec} mL/hr）`;
+      } else {
+        document.getElementById('res-burn-target-normal').textContent = '一般熱燒傷：0.5 - 1.0 mL/kg/hr';
+        document.getElementById('res-burn-target-elec').textContent = '電燒傷：1.0 - 1.5 mL/kg/hr';
+      }
+
+      if (tbsa <= 0 || weight <= 0) {
+        document.getElementById('res-parkland-total').textContent = '0';
+        document.getElementById('res-parkland-p1-vol').textContent = '0';
+        document.getElementById('res-parkland-p1-rate').textContent = '0';
+        document.getElementById('res-parkland-p2-vol').textContent = '0';
+        document.getElementById('res-parkland-p2-rate').textContent = '0';
+        document.getElementById('res-parkland-p3-vol').textContent = '0';
+        document.getElementById('res-parkland-p3-rate').textContent = '0';
+        document.getElementById('res-parkland-p1-hr-label').textContent = '剩餘 8 hr 輸注計算';
+        return;
+      }
+
+      const total24hr = Math.round(4 * weight * tbsa);
+      const p1Vol = Math.round(total24hr * 0.5);
+      const p2Vol = Math.round(total24hr * 0.25);
+      const p3Vol = Math.round(total24hr * 0.25);
+
+      const remP1Hr = Math.max(0.5, 8 - Math.min(7.5, elapsed));
+      const p1Rate = Math.round(p1Vol / remP1Hr);
+      const p2Rate = Math.round(p2Vol / 8);
+      const p3Rate = Math.round(p3Vol / 8);
+
+      document.getElementById('res-parkland-total').textContent = total24hr.toLocaleString();
+      document.getElementById('res-parkland-p1-vol').textContent = p1Vol.toLocaleString();
+      document.getElementById('res-parkland-p1-rate').textContent = p1Rate.toLocaleString();
+      document.getElementById('res-parkland-p2-vol').textContent = p2Vol.toLocaleString();
+      document.getElementById('res-parkland-p2-rate').textContent = p2Rate.toLocaleString();
+      document.getElementById('res-parkland-p3-vol').textContent = p3Vol.toLocaleString();
+      document.getElementById('res-parkland-p3-rate').textContent = p3Rate.toLocaleString();
+
+      if (elapsed > 0 && elapsed < 8) {
+        document.getElementById('res-parkland-p1-hr-label').textContent = `已過 ${elapsed} hr，前一半需於剩餘 ${remP1Hr} hr 內輸完`;
+      } else {
+        document.getElementById('res-parkland-p1-hr-label').textContent = '第 1 ~ 8 小時（共 8 hr 均速輸注）';
+      }
+    }
+
+    function fillBurnExample() {
+      selectedBurnRegions = new Set(['ant_chest', 'ant_abd', 'ant_r_upper_arm', 'ant_r_forearm', 'ant_l_upper_arm', 'ant_l_forearm']);
+      document.getElementById('burn-extra-palm').value = 0;
+      document.getElementById('burn-weight').value = 65;
+      document.getElementById('burn-elapsed-hr').value = 2;
+      updateBurnUI();
+      showToast('已帶入燒傷範例：前軀幹+雙上肢 (27% TBSA)，65 kg，延遲 2 hr', '🔥');
+    }
+
+    function resetBurn() {
+      selectedBurnRegions.clear();
+      document.getElementById('burn-extra-palm').value = 0;
+      document.getElementById('burn-weight').value = '';
+      document.getElementById('burn-elapsed-hr').value = 0;
+      updateBurnUI();
+      showToast('已清除燒燙傷評估數值', '🔄');
+    }
+
+    // ==========================================
+    // 4. 模組三：【輸出入量 (I/O) 與尿量評估】
+    // ==========================================
+    function addIoVal(inputId, amount) {
+      const el = document.getElementById(inputId);
+      if (!el) return;
+      const cur = parseFloat(el.value) || 0;
+      el.value = cur + amount;
+      calcIoBalance();
+    }
+
+    function calcIoBalance() {
+      const inOral = parseFloat(document.getElementById('in-oral').value) || 0;
+      const inNg = parseFloat(document.getElementById('in-ng').value) || 0;
+      const inIvf = parseFloat(document.getElementById('in-ivf').value) || 0;
+      const inMeds = parseFloat(document.getElementById('in-meds').value) || 0;
+      const inBlood = parseFloat(document.getElementById('in-blood').value) || 0;
+
+      const outUrine = parseFloat(document.getElementById('out-urine').value) || 0;
+      const outDrain = parseFloat(document.getElementById('out-drain').value) || 0;
+      const outVomit = parseFloat(document.getElementById('out-vomit').value) || 0;
+      const outBlood = parseFloat(document.getElementById('out-blood').value) || 0;
+
+      const totalIn = Math.round(inOral + inNg + inIvf + inMeds + inBlood);
+      const totalOut = Math.round(outUrine + outDrain + outVomit + outBlood);
+      const net = totalIn - totalOut;
+
+      document.getElementById('total-intake').textContent = totalIn.toLocaleString();
+      document.getElementById('total-output').textContent = totalOut.toLocaleString();
+
+      const netEl = document.getElementById('res-io-net');
+      const statusEl = document.getElementById('res-io-status');
+      const cardEl = document.getElementById('io-net-card');
+
+      if (totalIn === 0 && totalOut === 0) {
+        netEl.textContent = '0';
+        statusEl.textContent = '請輸入或點擊按鈕累加數值';
+        statusEl.className = 'text-[11px] font-semibold text-medteal-300 mt-1';
+        cardEl.className = 'bg-slate-800 text-white p-4 rounded-2xl flex items-center justify-between transition-colors';
+        return;
+      }
+
+      if (net > 0) {
+        netEl.textContent = `+${net.toLocaleString()}`;
+        statusEl.textContent = '正平衡：體液滯留，留意水腫或肺水腫風險';
+        statusEl.className = 'text-[11px] font-bold text-amber-300 mt-1';
+        cardEl.className = 'bg-medblue-900 text-white p-4 rounded-2xl flex items-center justify-between transition-colors';
+      } else if (net < 0) {
+        netEl.textContent = `${net.toLocaleString()}`;
+        statusEl.textContent = '負平衡：體液流失，留意脫水或低血容積';
+        statusEl.className = 'text-[11px] font-bold text-rose-300 mt-1';
+        cardEl.className = 'bg-slate-900 text-white p-4 rounded-2xl flex items-center justify-between transition-colors';
+      } else {
+        netEl.textContent = '0';
+        statusEl.textContent = '出入量完全平衡 (Even)';
+        statusEl.className = 'text-[11px] font-bold text-emerald-300 mt-1';
+        cardEl.className = 'bg-medteal-900 text-white p-4 rounded-2xl flex items-center justify-between transition-colors';
+      }
+    }
+
+    function calcUrineOutput() {
+      const group = document.getElementById('uo-group').value;
+      const vol = parseFloat(document.getElementById('uo-vol').value) || 0;
+      const weight = parseFloat(document.getElementById('uo-weight').value) || 0;
+      const hr = parseFloat(document.getElementById('uo-hr').value) || 0;
+
+      const box = document.getElementById('uo-result-box');
+      const badge = document.getElementById('uo-badge');
+      const rateEl = document.getElementById('res-uo-rate');
+      const mlhrEl = document.getElementById('res-uo-mlhr');
+      const adviceEl = document.getElementById('res-uo-advice');
+
+      if (vol <= 0 || weight <= 0 || hr <= 0) {
+        box.className = 'p-4 rounded-2xl border-2 border-slate-200 bg-slate-50 space-y-2 transition-all';
+        badge.className = 'text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-slate-200 text-slate-600';
+        badge.textContent = '待計算';
+        rateEl.textContent = '0.00';
+        mlhrEl.textContent = '0';
+        adviceEl.textContent = '請輸入總尿量、體重與觀察小時數，系統將自動判定腎臟灌流是否達標。';
+        return;
+      }
+
+      const mlPerHr = vol / hr;
+      const mlKgHr = vol / (weight * hr);
+
+      rateEl.textContent = mlKgHr.toFixed(2);
+      mlhrEl.textContent = Math.round(mlPerHr);
+
+      const thresholds = {
+        adult:  { min: 0.5, label: '一般成人標準 ≥ 0.5 mL/kg/hr' },
+        child:  { min: 1.0, label: '兒童標準 ≥ 1.0 mL/kg/hr' },
+        infant: { min: 1.0, label: '嬰兒標準 1.0 - 2.0 mL/kg/hr' },
+        rhabdo: { min: 1.0, label: '電燒傷/橫紋肌溶解目標 1.0 - 1.5 mL/kg/hr' }
+      };
+
+      const target = thresholds[group] || thresholds.adult;
+      if (mlKgHr >= target.min) {
+        box.className = 'p-4 rounded-2xl border-2 border-emerald-400 bg-emerald-50 space-y-2 transition-all';
+        badge.className = 'text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-600 text-white';
+        badge.textContent = '✅ 灌流達標';
+        adviceEl.textContent = `符合臨床標準（${target.label}），腎臟血液灌流良好，請持續常規監測。`;
+      } else {
+        box.className = 'p-4 rounded-2xl border-2 border-rose-400 bg-rose-50 space-y-2 transition-all';
+        badge.className = 'text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-rose-600 text-white';
+        badge.textContent = '⚠️ 少尿警訊';
+        adviceEl.textContent = `低於安全標準（${target.label}）！請檢查導尿管是否折到阻塞，並評估血容積與通知醫師。`;
+      }
+    }
+
+    function fillIoExample() {
+      document.getElementById('in-oral').value = 400;
+      document.getElementById('in-ng').value = 0;
+      document.getElementById('in-ivf').value = 1000;
+      document.getElementById('in-meds').value = 100;
+      document.getElementById('in-blood').value = 0;
+
+      document.getElementById('out-urine').value = 850;
+      document.getElementById('out-drain').value = 150;
+      document.getElementById('out-vomit').value = 0;
+      document.getElementById('out-blood').value = 0;
+      calcIoBalance();
+
+      document.getElementById('uo-group').value = 'adult';
+      document.getElementById('uo-vol').value = 280;
+      document.getElementById('uo-weight').value = 60;
+      document.getElementById('uo-hr').value = 8;
+      calcUrineOutput();
+      showToast('已帶入 I/O 與尿量範例', '💧');
+    }
+
+    function resetIo() {
+      ['in-oral', 'in-ng', 'in-ivf', 'in-meds', 'in-blood', 'out-urine', 'out-drain', 'out-vomit', 'out-blood'].forEach(id => {
+        document.getElementById(id).value = '';
+      });
+      calcIoBalance();
+
+      document.getElementById('uo-vol').value = '';
+      document.getElementById('uo-weight').value = '';
+      document.getElementById('uo-hr').value = '8';
+      calcUrineOutput();
+      showToast('已清除 I/O 與尿量數值', '🔄');
+    }
+
+    // ==========================================
+    // 5. 模組四：【BMI 與臨床熱量需求】
+    // ==========================================
+    function calcBmi() {
+      const hCm = parseFloat(document.getElementById('bmi-height').value) || 0;
+      const wKg = parseFloat(document.getElementById('bmi-weight').value) || 0;
+      const stressVal = document.getElementById('bmi-stress').value;
+
+      const bmiValEl = document.getElementById('res-bmi-val');
+      const idealEl = document.getElementById('res-ideal-weight');
+      const badgeEl = document.getElementById('res-bmi-badge');
+      const kcalEl = document.getElementById('res-kcal-range');
+      const protEl = document.getElementById('res-protein-range');
+      const tipEl = document.getElementById('res-bmi-clinical-tip');
+
+      if (hCm <= 0 || wKg <= 0) {
+        bmiValEl.textContent = '--';
+        idealEl.textContent = '--';
+        badgeEl.textContent = '待輸入';
+        badgeEl.className = 'inline-block px-3 py-1.5 rounded-xl text-xs font-extrabold bg-slate-100 text-slate-600';
+        kcalEl.textContent = '0 - 0';
+        protEl.textContent = '0 - 0';
+        tipEl.textContent = '※ 重度肥胖（BMI ≥ 30）或嚴重水腫病人，臨床常改採理想體重或調整體重計算。';
+        return;
+      }
+
+      const hM = hCm / 100;
+      const bmi = wKg / (hM * hM);
+      const idealWeight = 22 * (hM * hM);
+
+      bmiValEl.textContent = bmi.toFixed(1);
+      idealEl.textContent = idealWeight.toFixed(1);
+
+      if (bmi < 18.5) {
+        badgeEl.textContent = '體重過輕';
+        badgeEl.className = 'inline-block px-3 py-1.5 rounded-xl text-xs font-extrabold bg-sky-100 text-sky-800';
+        tipEl.textContent = '※ 體重過輕需留意營養不良與再餵食症候群（Refeeding syndrome）風險，建議漸進增加熱量並監測電解質。';
+      } else if (bmi < 24.0) {
+        badgeEl.textContent = '正常範圍';
+        badgeEl.className = 'inline-block px-3 py-1.5 rounded-xl text-xs font-extrabold bg-emerald-100 text-emerald-800';
+        tipEl.textContent = '※ 體位位於衛福部正常範圍，可依實際疾病壓力與進食耐受度微調熱量與蛋白質。';
+      } else if (bmi < 27.0) {
+        badgeEl.textContent = '過重';
+        badgeEl.className = 'inline-block px-3 py-1.5 rounded-xl text-xs font-extrabold bg-amber-100 text-amber-800';
+        tipEl.textContent = '※ 屬衛福部成人過重範圍，急性期仍以維持氮平衡與避免過度餵食為主。';
+      } else {
+        badgeEl.textContent = '肥胖';
+        badgeEl.className = 'inline-block px-3 py-1.5 rounded-xl text-xs font-extrabold bg-rose-100 text-rose-800';
+        tipEl.textContent = '※ 屬衛福部成人肥胖範圍（BMI ≥ 30 或嚴重水腫時），臨床常改用理想體重或調整體重計算。';
+      }
+
+      const [kcalStr, protStr] = stressVal.split('|');
+      const [minKcal, maxKcal] = kcalStr.split('-').map(Number);
+      const [minProt, maxProt] = protStr.split('-').map(Number);
+
+      kcalEl.textContent = `${Math.round(wKg * minKcal).toLocaleString()} - ${Math.round(wKg * maxKcal).toLocaleString()}`;
+      protEl.textContent = `${Math.round(wKg * minProt)} - ${Math.round(wKg * maxProt)}`;
+    }
+
+    function fillBmiExample() {
+      document.getElementById('bmi-height').value = 168;
+      document.getElementById('bmi-weight').value = 62;
+      document.getElementById('bmi-stress').value = '30-35|1.2-1.5';
+      calcBmi();
+      showToast('已帶入 BMI 與術後中度壓力範例', '⚖️');
+    }
+
+    function resetBmi() {
+      document.getElementById('bmi-height').value = '';
+      document.getElementById('bmi-weight').value = '';
+      calcBmi();
+      showToast('已清除 BMI 與熱量數值', '🔄');
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      initBurnListUI();
+      updateBurnUI();
+      getPrunedRecords();
+      updateHeader7dBadge();
+      loadPatientMetaToUI(getActiveTargetPatientName());
+      renderHistoryList();
+    });
+  </script>
+</body>
+</html>
